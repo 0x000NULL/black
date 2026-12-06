@@ -193,6 +193,12 @@ def make_comment(content: str, mode: Mode) -> str:
     if not content:
         return "#"
 
+    if mode.is_pyx and content.startswith("#"):
+        from black.cython_safety import _DIRECTIVE
+
+        if _DIRECTIVE.match(content[1:].strip()):
+            return content
+
     # Preserve comments with fmt directives exactly as-is
     if content.startswith("#") and contains_fmt_directive(content):
         return content

@@ -1045,7 +1045,12 @@ def reformat_one(
             elif src.suffix == ".ipynb":
                 mode = replace(mode, is_ipynb=True)
             elif src.suffix in CYTHON_SUFFIXES and Preview.cython_support in mode:
-                mode = replace(mode, is_pyx=True)
+                mode = replace(
+                    mode,
+                    is_pyx=True,
+                    is_pxd=src.suffix == ".pxd",
+                    is_pxi=src.suffix == ".pxi",
+                )
             if format_stdin_to_stdout(
                 fast=fast, write_back=write_back, mode=mode, lines=lines
             ):
@@ -1106,7 +1111,9 @@ def format_file_in_place(
     elif src.suffix == ".ipynb":
         mode = replace(mode, is_ipynb=True)
     elif src.suffix in CYTHON_SUFFIXES and Preview.cython_support in mode:
-        mode = replace(mode, is_pyx=True)
+        mode = replace(
+            mode, is_pyx=True, is_pxd=src.suffix == ".pxd", is_pxi=src.suffix == ".pxi"
+        )
 
     then = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc)
     header = b""
@@ -1276,8 +1283,13 @@ def check_stability_and_equivalence(
     content differently.
     """
     try:
-        # Python's ast cannot parse Cython, so only the stability check applies.
-        if not mode.is_pyx:
+        if mode.is_pyx:
+            from black.cython_safety import assert_cython_equivalent
+
+            assert_cython_equivalent(
+                src_contents, dst_contents, pxd=mode.is_pxd, pxi=mode.is_pxi
+            )
+        else:
             assert_equivalent(src_contents, dst_contents)
     except SourceASTParseError:
         raise
@@ -1586,6 +1598,10 @@ def _format_str_once(
     dst = "".join(dst_contents)
     if not mode.is_ipynb:
         dst = _keep_encoding_declaration_ignored(normalized_contents, dst)
+    if mode.is_pyx and not lines:
+        from black.cython_safety import restore_comment_indentation
+
+        dst = restore_comment_indentation(normalized_contents, dst)
     return dst.replace("\n", newline_type)
 
 

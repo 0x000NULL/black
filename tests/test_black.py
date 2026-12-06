@@ -1508,6 +1508,7 @@ class BlackTestCase(BlackBaseTestCase):
             result = BlackRunner().invoke(black.main, [str(path), "-q"])
             self.assertEqual(result.exit_code, 123)
             self.assertEqual(path.read_text(encoding="utf-8"), source)
+            pytest.importorskip("Cython")
             self.invokeBlack([str(path), "--preview"])
             self.assertFormatEqual(expected, path.read_text(encoding="utf-8"))
             # A second run changes nothing, and the files found in the directory are
@@ -1521,10 +1522,11 @@ class BlackTestCase(BlackBaseTestCase):
             )
 
     def test_cython_pipe(self) -> None:
+        pytest.importorskip("Cython")
         source, expected = read_data("cases", "cython_cdef_variables.pyx")
         result = BlackRunner().invoke(
             black.main,
-            ["-", "-q", "--preview", "--stdin-filename", "file.pxd"],
+            ["-", "-q", "--preview", "--stdin-filename", "file.pyx"],
             input=BytesIO(source.encode("utf-8")),
         )
         self.assertEqual(result.exit_code, 0)

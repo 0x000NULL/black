@@ -314,6 +314,8 @@ class Mode:
     is_pyi: bool = False
     is_ipynb: bool = False
     is_pyx: bool = False
+    is_pxd: bool = False
+    is_pxi: bool = False
     skip_source_first_line: bool = False
     magic_trailing_comma: bool = True
     python_cell_magics: set[str] = field(default_factory=set)
@@ -361,7 +363,7 @@ class Mode:
             str(int(self.string_normalization)),
             str(int(self.is_pyi)),
             str(int(self.is_ipynb)),
-            str(int(self.is_pyx)),
+            str(int(self.is_pyx) | (int(self.is_pxd) << 1) | (int(self.is_pxi) << 2)),
             str(int(self.skip_source_first_line)),
             str(int(self.magic_trailing_comma)),
             str(int(self.preview)),
@@ -378,6 +380,8 @@ class Mode:
             self.is_pyi,
             self.is_ipynb,
             self.is_pyx,
+            self.is_pxd,
+            self.is_pxi,
             self.skip_source_first_line,
             self.magic_trailing_comma,
             frozenset(self.python_cell_magics),
