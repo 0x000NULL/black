@@ -376,6 +376,13 @@ class LineGenerator(Visitor[Line]):
         for child in node.children:
             yield from self.visit(child)
 
+    def visit_compile_time_if(self, node: Node) -> Iterator[Line]:
+        yield from self.visit_stmt(node, keywords={"IF", "ELIF", "ELSE"}, parens=set())
+
+    def visit_cython_property(self, node: Node) -> Iterator[Line]:
+        yield from self.line()
+        yield from self.visit_default(node)
+
     def visit_cdef_stmt(self, node: Node) -> Iterator[Line]:
         """Visit `cdef`, `cpdef` and `ctypedef` (Cython)."""
         yield from self.line()
@@ -385,6 +392,12 @@ class LineGenerator(Visitor[Line]):
                 yield from self.visit_default(child)
             else:
                 yield from self.visit(child)
+
+    def visit_cdef_decorated(self, node: Node) -> Iterator[Line]:
+        """Keep decorators of C declarations on separate lines."""
+        for child in node.children:
+            yield from self.line()
+            yield from self.visit(child)
 
     def visit_cdef_line(self, node: Node) -> Iterator[Line]:
         """Visit a declaration in the body of a `cdef` struct, extern block, etc."""
@@ -653,7 +666,11 @@ class LineGenerator(Visitor[Line]):
     def visit_STRING(self, leaf: Leaf) -> Iterator[Line]:
         normalize_unicode_escape_sequences(leaf)
 
-        if is_docstring(leaf) and not re.search(r"\\\s*\n", leaf.value):
+        if (
+            not self.mode.is_pyx
+            and is_docstring(leaf)
+            and not re.search(r"\\\s*\n", leaf.value)
+        ):
             # We're ignoring docstrings with backslash newline escapes because changing
             # indentation of those changes the AST representation of the code.
             if self.mode.string_normalization:
@@ -1804,6 +1821,16 @@ def _can_add_trailing_comma(leaf: Leaf, features: Collection[Feature]) -> bool:
         leaf.type == token.DOT
         and leaf.parent
         and leaf.parent.type == syms.typedargslist
+    ):
+        return False
+    # Cython C++ template declarations cannot end in an inserted comma.
+    if leaf.parent and (
+        leaf.parent.type == syms.cdecl_trailer
+        or (
+            leaf.parent.type == syms.cdecl_item
+            and leaf.parent.parent
+            and leaf.parent.parent.type == syms.cdecl_trailer
+        )
     ):
         return False
     if is_vararg(leaf, within={syms.typedargslist}):

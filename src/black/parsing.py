@@ -10,7 +10,7 @@ from collections.abc import Collection, Iterator
 from black.mode import VERSION_TO_FEATURES, Feature, TargetVersion, supports_feature
 from black.nodes import syms
 from blib2to3 import pygram
-from blib2to3.pgen2 import driver
+from blib2to3.pgen2 import driver, token
 from blib2to3.pgen2.grammar import Grammar
 from blib2to3.pgen2.parse import ParseError
 from blib2to3.pgen2.tokenize import TokenError
@@ -147,6 +147,38 @@ def lib2to3_parse(
 
     if isinstance(result, Leaf):
         result = Node(syms.file_input, [result])
+    if cython:
+        # The shared expression grammar admits a bare star so that an anonymous
+        # C function pointer can be represented in a C++ template argument.
+        # Do not extend that exception to ordinary function calls.
+        for leaf in result.leaves():
+            parent = leaf.parent
+            if (
+                leaf.type != token.STAR
+                or parent is None
+                or parent.type not in {syms.trailer, syms.arglist}
+            ):
+                continue
+            ancestor = parent.parent
+            inside_type = False
+            while ancestor is not None:
+                if ancestor.type == syms.cdecl_trailer:
+                    inside_type = True
+                    break
+                ancestor = ancestor.parent
+            if not (
+                inside_type
+                and parent.type == syms.trailer
+                and len(parent.children) == 3
+                and parent.next_sibling is not None
+                and parent.next_sibling.type == syms.trailer
+            ):
+                raise InvalidInput(
+                    f"cannot parse: {leaf.lineno}:{leaf.column}: bare star outside C"
+                    " function-pointer type",
+                    leaf.lineno,
+                    leaf.column,
+                )
     return result
 
 

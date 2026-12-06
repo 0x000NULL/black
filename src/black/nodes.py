@@ -273,6 +273,12 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         return NO
 
     prev = leaf.prev_sibling
+    if p.type == syms.cxx_operator:
+        return SPACE if prev is None or t == token.NAME else NO
+    if p.type == syms.cdef_except_value and prev is not None:
+        return NO
+    if p.type == syms.cdef_modifiers and prev_is(prev, token.PLUS):
+        return SPACE if v == "nogil" else NO
     if p.type in CYTHON_TYPE_PARENTS:
         cython_whitespace = _cython_type_whitespace(t, p, prev)
         if cython_whitespace is not None:

@@ -121,7 +121,7 @@ class TokenError(Exception): ...
 
 
 # The `?` of Cython's `except? -1`
-EXCEPT_QUESTION_RE = re.compile(r"(\bexcept[ \t]*)\?")
+EXCEPT_QUESTION_RE = re.compile(r"(\bexcept[ \t]*|=[ \t]*)\?")
 
 
 def transform_whitespace(

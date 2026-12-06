@@ -162,6 +162,14 @@ class _cython_symbols(_python_symbols):
     cdef_suite: int
     cdef_tail: int
     sizeof_expr: int
+    compile_time_def: int
+    compile_time_if: int
+    cython_property: int
+    cython_relation: int
+    cython_class_options: int
+    cdef_except_value: int
+    cxx_operator: int
+    cdef_decorated: int
 
     def __init__(self, numbers: Mapping[str, int]) -> None:
         for name, symbol in numbers.items():
