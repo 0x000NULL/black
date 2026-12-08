@@ -124,6 +124,52 @@ class TokenError(Exception): ...
 CYTHON_QUESTION_RE = re.compile(r"(\bexcept[ \t]*|=[ \t]*)\?|\?(?=[ \t]*>)")
 
 
+# Cython permits C integer suffixes and additional string prefixes. Join only
+# adjacent tokens, never text within comments or strings, and keep exact spans.
+_C_INTEGER_SUFFIX = re.compile(r"(?:u(?:ll?)?|ll?u?)", re.IGNORECASE)
+_C_INTEGER_BODY = re.compile(
+    r"(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|[0-9][0-9_]*)"
+)
+_C_STRING_PREFIXES = {"c", "ur", "ru"}
+
+
+def _cython_tokens(source: str) -> Iterator[pytokens.Token]:
+    tokens = iter(pytokens.tokenize(source))
+    current = next(tokens, None)
+    while current is not None:
+        following = next(tokens, None)
+        if following is not None and current.end_index == following.start_index:
+            text = source[current.start_index : current.end_index]
+            suffix = source[following.start_index : following.end_index]
+            if (
+                current.type == TokenType.number
+                and following.type == TokenType.identifier
+                and _C_INTEGER_BODY.fullmatch(text)
+                and _C_INTEGER_SUFFIX.fullmatch(suffix)
+            ) or (
+                current.type == TokenType.identifier
+                and text.lower() in _C_STRING_PREFIXES
+                and following.type == TokenType.string
+            ):
+                yield pytokens.Token(
+                    (
+                        TokenType.number
+                        if current.type == TokenType.number
+                        else TokenType.string
+                    ),
+                    current.start_index,
+                    following.end_index,
+                    current.start_line,
+                    current.start_col,
+                    following.end_line,
+                    following.end_col,
+                )
+                current = next(tokens, None)
+                continue
+        yield current
+        current = following
+
+
 def transform_whitespace(
     token: pytokens.Token,
     source: str,
@@ -200,7 +246,11 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
         tokenizer_source = CYTHON_QUESTION_RE.sub(r"\1~", source)
 
     try:
-        for token in pytokens.tokenize(tokenizer_source):
+        for token in (
+            _cython_tokens(tokenizer_source)
+            if grammar is not None and QUESTION in grammar.tokens
+            else pytokens.tokenize(tokenizer_source)
+        ):
             ttype = token.type
             if ttype is tt_whitespace:
                 token = transform_whitespace(

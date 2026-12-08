@@ -664,6 +664,9 @@ class LineGenerator(Visitor[Line]):
         yield from self.visit_default(node)
 
     def visit_STRING(self, leaf: Leaf) -> Iterator[Line]:
+        if self.mode.is_pyx and re.match(r"(?i)(?:c|ur|ru)[\"']", leaf.value):
+            yield from self.visit_default(leaf)
+            return
         normalize_unicode_escape_sequences(leaf)
 
         if (
@@ -758,7 +761,8 @@ class LineGenerator(Visitor[Line]):
         yield from self.visit_default(leaf)
 
     def visit_NUMBER(self, leaf: Leaf) -> Iterator[Line]:
-        normalize_numeric_literal(leaf)
+        if not (self.mode.is_pyx and re.search(r"[uUlL]$", leaf.value)):
+            normalize_numeric_literal(leaf)
         yield from self.visit_default(leaf)
 
     def visit_atom(self, node: Node) -> Iterator[Line]:
@@ -1031,6 +1035,10 @@ def transform_line(
     string_split = StringSplitter(ll, sn)
     string_paren_wrap = StringParenWrapper(ll, sn)
 
+    special_cython_strings = mode.is_pyx and any(
+        leaf.type == token.STRING and re.match(r"(?i)(?:c|ur|ru)[\"']", leaf.value)
+        for leaf in line.leaves
+    )
     transformers: list[Transformer]
     if (
         not line.contains_uncollapsable_type_comments()
@@ -1048,7 +1056,7 @@ def transform_line(
         )
     ):
         # Only apply basic string preprocessing, since lines shouldn't be split here.
-        if Preview.string_processing in mode:
+        if Preview.string_processing in mode and not special_cython_strings:
             transformers = [string_merge, string_paren_strip]
         else:
             transformers = []
@@ -1056,7 +1064,7 @@ def transform_line(
         transformers = [left_hand_split]
     else:
 
-        if Preview.string_processing in mode:
+        if Preview.string_processing in mode and not special_cython_strings:
             if line.inside_brackets:
                 transformers = [
                     string_merge,
@@ -2115,6 +2123,8 @@ def _string_literal_ends_with_newline(leaf: Leaf) -> bool:
     (an even number of backslashes) does not produce a newline.
     """
     value = leaf.value
+    if re.match(r"(?i)c[\"']", value):
+        return False
     if "r" in get_string_prefix(value).lower():
         return False
     body = value.lstrip(STRING_PREFIX_CHARS)

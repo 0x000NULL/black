@@ -27,6 +27,9 @@
   compile-time statements, properties and C declarations (#5569)
 - Add conservative Cython syntax equivalence checks and preserve comments and compiler
   directives during formatting (#5569)
+- Support checked Cython casts and semicolons terminating C function declarations.
+- Support Cython integer suffixes, character literals, legacy raw Unicode strings
+  and qualified `cython.sizeof(...)` expressions.
 
 ### Configuration
 

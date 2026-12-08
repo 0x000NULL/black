@@ -140,10 +140,16 @@ rules. The following is supported:
   function, and `...` at the end of the arguments of a C function, as in
   `int printf(const char *fmt, ...)`
 - fused types, `ctypedef fused number_t:`
-- the `<type>value` cast, `&value` and `sizeof(type)`
+- the `<type>value` and checked `<type?>value` casts, `&value`, `sizeof(type)`
+  and qualified `cython.sizeof(type)` expressions with a simple type name
+- C function declarations with optional terminating semicolons
+- C integer suffixes (such as `0xffffffffu` and `123ULL`), C character literals
+  (such as `c'a'`) and legacy raw Unicode strings (such as `ur"text"`)
 
 String prefixes are normalised as in Python, except that `u` is kept, because with
-`language_level=2` a string without it is bytes.
+`language_level=2` a string without it is bytes. C-specific integer suffixes,
+character literals and legacy raw Unicode string spellings are preserved rather
+than normalized as ordinary Python literals.
 
 The `*` of a pointer goes with the name (`cdef char *name`) in declarations and with the
 type in casts (`<char*>value`):

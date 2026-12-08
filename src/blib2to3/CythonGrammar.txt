@@ -57,7 +57,7 @@ cdecl_declarator: cdecl_atom+ [STRING]
 cdecl_atom: NAME | 'as' | '*' | '**' | '&' | cdecl_trailer | cxx_operator
 cxx_operator: "operator" ('+' ['+'] | '-' ['-'] | '*' | '/' | '%' | '~' | '|' | '&' | '^' | '<<' | '>>' | ',' | '==' | '!=' | '>=' | '>' | '<=' | '<' | '[' ']' | '(' ')' | '!' | '=' | NAME)
 cdecl_trailer: '[' [cdecl_item (',' cdecl_item)* [',']] ']' | '.' (NAME | 'as')
-trailer: '(' [arglist] ')' | '[' subscriptlist ']' | '.' (NAME | 'as')
+trailer: '(' [arglist] ')' | '[' subscriptlist ']' | '.' (NAME | 'as' | 'sizeof')
 cdecl_item: subscript NAME* ['=' (test | '*')]
 
 # <type>expr and &expr
