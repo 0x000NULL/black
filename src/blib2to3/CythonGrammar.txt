@@ -62,7 +62,7 @@ cdecl_item: subscript NAME* ['=' (test | '*')]
 
 # <type>expr and &expr
 factor: ('+'|'-'|'~'|'&') factor | cast | power
-cast: '<' cdecl_atoms [parameters parameters [cdef_modifiers]] '>' factor
+cast: '<' cdecl_atoms [parameters parameters [cdef_modifiers]] ['?'] '>' factor
 
 # sizeof(char *); the operand has to be a type or a simple name
 atom: ('(' [yield_expr|testlist_gexp] ')' |
@@ -82,7 +82,7 @@ sizeof_expr: 'sizeof' '(' cdecl_atoms ')'
 #   The first parameters node is the (*name) declarator of a function pointer, the
 #   second one its arguments.
 cdef_stmt: ('cdef' | 'cpdef' | 'ctypedef') (':' cdef_suite | classdef | cdecl_atoms (classdef | cdef_tail) | '(' cdecl_atoms (',' cdecl_atoms)* ')' cdecl_atoms cdef_tail)
-cdef_tail: (parameters [parameters] [cdef_modifiers] (':' suite | NEWLINE)
+cdef_tail: (parameters [parameters] [cdef_modifiers] (':' suite | [';'] NEWLINE)
             | 'from' (STRING | '*') (NAME | STRING)* ':' cdef_suite
             | ':' (cdef_suite | cdecl_atoms cdef_tail)
             | ['=' test] (',' cdecl_declarator ['=' test])* [','] [';'] NEWLINE)

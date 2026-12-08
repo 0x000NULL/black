@@ -120,8 +120,8 @@ _STMT_KEEP_TOKENS: Final = {TokenType.comment, TokenType.nl}
 class TokenError(Exception): ...
 
 
-# The `?` of Cython's `except? -1`
-EXCEPT_QUESTION_RE = re.compile(r"(\bexcept[ \t]*|=[ \t]*)\?")
+# Cython question marks in exception specifications, defaults and checked casts.
+CYTHON_QUESTION_RE = re.compile(r"(\bexcept[ \t]*|=[ \t]*)\?|\?(?=[ \t]*>)")
 
 
 def transform_whitespace(
@@ -197,7 +197,7 @@ def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]
     # the text of the tokens from the source itself.
     tokenizer_source = source
     if grammar is not None and QUESTION in grammar.tokens and "?" in source:
-        tokenizer_source = EXCEPT_QUESTION_RE.sub(r"\1~", source)
+        tokenizer_source = CYTHON_QUESTION_RE.sub(r"\1~", source)
 
     try:
         for token in pytokens.tokenize(tokenizer_source):
