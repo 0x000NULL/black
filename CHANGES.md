@@ -39,6 +39,9 @@
   to C declarations when removing terminating semicolons.
 - Support Cython `try`/`else` without `except` and C++ classes with base classes.
 
+- Preserve unusual standalone Cython comment indentation when optional punctuation
+  changes but unique surrounding token anchors remain identical.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->

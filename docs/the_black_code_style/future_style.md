@@ -206,7 +206,10 @@ and checks that a second formatting pass produces no further changes. Compiler
 directives in comments receive stricter checks. Python class docstrings in Cython
 files are included in syntax-tree verification. Inline comments on separate Cython
 arguments are kept separate, and removing a terminating C declaration semicolon
-does not detach its trailing comment.
+does not detach its trailing comment. Unusual indentation of standalone comments
+is retained when their unique surrounding token anchors are unchanged, even if
+optional punctuation is removed. Compiler directives are not adjusted by this
+restoration step.
 
 Context-dependent constructs, including compile-time conditionals and some `.pxi`
 fragments, use conservative lexical comparison instead of full syntax-tree

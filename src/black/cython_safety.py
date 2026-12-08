@@ -82,9 +82,7 @@ def restore_comment_indentation(source: str, formatted: str) -> str:
     if source == formatted or "#" not in source:
         return formatted
     before, after = _comments(source), _comments(formatted)
-    if len(before) != len(after) or any(
-        a[:-1] != b[:-1] for a, b in zip(before, after)
-    ):
+    if len(before) != len(after):
         return formatted
     changes = {
         i
@@ -93,6 +91,24 @@ def restore_comment_indentation(source: str, formatted: str) -> str:
     }
     if not changes:
         return formatted
+
+    if any(a[:-1] != b[:-1] for a, b in zip(before, after)):
+        # Statement offsets can change when harmless wrapping or optional
+        # punctuation is removed. Require unique, identical token windows
+        # before restoring ordinary comment indentation in that case.
+        if any(a[:2] != b[:2] for a, b in zip(before, after)):
+            return formatted
+        if any(a != b for a, b in zip(before, after) if a[4] or b[4]):
+            return formatted
+        try:
+            old_anchors = _comment_anchors(source)
+            new_anchors = _comment_anchors(formatted)
+        except ValueError:
+            return formatted
+        if len(old_anchors) != len(new_anchors) or any(
+            a[:2] + a[3:] != b[:2] + b[3:] for a, b in zip(old_anchors, new_anchors)
+        ):
+            return formatted
 
     def locations(text: str):
         return [

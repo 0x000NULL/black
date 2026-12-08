@@ -47,3 +47,36 @@ def test_comment_after_declaration_terminator(declaration):
             f'cdef extern from "x.h":\n    {declaration}\n    # description\n',
             pxd=True,
         )
+
+
+def test_indentation_after_declaration_semicolon_removal():
+    pytest.importorskip("Cython")
+    source = """cdef extern from "x.h":
+    int field;  # first line
+                    # continued description
+    int other;
+"""
+    expected = """cdef extern from "x.h":
+    int field  # first line
+                    # continued description
+    int other
+"""
+    mode = black.Mode(is_pyx=True, is_pxd=True, preview=True)
+    assert black.format_file_contents(source, fast=False, mode=mode) == expected
+    assert black.format_str(expected, mode=mode) == expected
+
+
+def test_indentation_restoration_does_not_hide_relocated_comment():
+    from black.cython_safety import restore_comment_indentation
+
+    source = "cdef int x=1\n        # description\ncdef int y=2\n"
+    moved = "cdef int x = 1\ncdef int y = 2\n# description\n"
+    assert restore_comment_indentation(source, moved) == moved
+
+
+def test_indentation_restoration_does_not_modify_directives():
+    from black.cython_safety import restore_comment_indentation
+
+    source = "cdef int x=1\n    # fmt: on\ncdef int y=2\n"
+    changed = "cdef int x = 1\n# fmt: on\ncdef int y = 2\n"
+    assert restore_comment_indentation(source, changed) == changed
