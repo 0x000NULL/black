@@ -271,6 +271,9 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         # `ctypedef int (*name)(int)`
         return SPACE
 
+    if t == token.CYTHON_POINTER:
+        return NO
+
     if t == token.QUESTION:
         # `except? -1` (Cython)
         return NO
@@ -441,7 +444,10 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         # indexing
         if not prev:
             assert p.parent is not None, "subscripts are always parented"
-            if p.parent.type == syms.subscriptlist:
+            if p.parent.type == syms.subscriptlist or (
+                p.parent.type in {syms.cdecl_trailer, syms.cdecl_item}
+                and prevp.type == token.COMMA
+            ):
                 return SPACE
 
             return NO

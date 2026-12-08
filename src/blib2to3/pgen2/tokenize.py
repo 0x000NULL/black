@@ -36,6 +36,7 @@ from blib2to3.pgen2.token import (
     ASYNC,
     AWAIT,
     COMMENT,
+    CYTHON_POINTER,
     DEDENT,
     ENDMARKER,
     FSTRING_END,
@@ -222,6 +223,55 @@ def transform_whitespace(
 
 
 def tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]:
+    tokens = _tokenize(source, grammar)
+    if grammar is not None and CYTHON_POINTER in grammar.tokens:
+        return _cython_template_pointers(tokens)
+    return tokens
+
+
+def _cython_template_pointers(tokens: Iterator[TokenInfo]) -> Iterator[TokenInfo]:
+    """Distinguish a trailing C pointer from binary arithmetic in brackets."""
+    brackets: list[str] = []
+    previous: TokenInfo | None = None
+    current = next(tokens, None)
+    while current is not None:
+        kind, value, start, end, line = current
+        if (
+            kind == OP
+            and value in {"*", "**"}
+            and brackets
+            and brackets[-1] == "["
+            and previous is not None
+            and (previous[0] == NAME or previous[1] == "]")
+        ):
+            trivia = []
+            following = next(tokens, None)
+            while following is not None and following[0] in {COMMENT, NL}:
+                trivia.append(following)
+                following = next(tokens, None)
+            if (
+                following is not None
+                and following[0] == OP
+                and following[1] in {",", "]"}
+            ):
+                current = (CYTHON_POINTER, value, start, end, line)
+            yield current
+            yield from trivia
+            previous = current
+            current = following
+            continue
+        if kind == OP:
+            if value in {"[", "(", "{"}:
+                brackets.append(value)
+            elif value in {"]", ")", "}"} and brackets:
+                brackets.pop()
+        yield current
+        if kind not in {COMMENT, NL}:
+            previous = current
+        current = next(tokens, None)
+
+
+def _tokenize(source: str, grammar: Grammar | None = None) -> Iterator[TokenInfo]:
     lines = source.split("\n")
     lines.append("")  # For newline tokens in files that don't end in a newline
     line, column = 1, 0

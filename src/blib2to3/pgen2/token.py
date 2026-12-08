@@ -75,7 +75,8 @@ TSTRING_START: Final = 65
 TSTRING_MIDDLE: Final = 66
 TSTRING_END: Final = 67
 QUESTION: Final = 68
-N_TOKENS: Final = 69
+CYTHON_POINTER: Final = 69
+N_TOKENS: Final = 70
 NT_OFFSET: Final = 256
 # --end constants--
 

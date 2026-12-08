@@ -176,6 +176,10 @@ cdef int add(int a, int b):
 Additional supported constructs include `property` blocks, `for ... from` loops,
 `not None` arguments, C tuple types, function-pointer casts, C++ templates and operator
 declarations, and the deprecated `DEF`, `IF`, `ELIF` and `ELSE` compile-time statements.
+Pointer template arguments are formatted with the star next to the type, for example
+`vector[double*]`, `vector[int**]`, and `vector[vector[int*]*]`. Arithmetic inside
+subscripts retains normal Python spacing rules.
+
 Not every Cython construct is supported. In particular, unexpanded compiler utility
 templates are not ordinary Cython source files.
 

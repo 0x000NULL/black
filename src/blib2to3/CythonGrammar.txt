@@ -58,7 +58,9 @@ cdecl_atom: NAME | 'as' | '*' | '**' | '&' | cdecl_trailer | cxx_operator
 cxx_operator: "operator" ('+' ['+'] | '-' ['-'] | '*' | '/' | '%' | '~' | '|' | '&' | '^' | '<<' | '>>' | ',' | '==' | '!=' | '>=' | '>' | '<=' | '<' | '[' ']' | '(' ')' | '!' | '=' | NAME)
 cdecl_trailer: '[' [cdecl_item (',' cdecl_item)* [',']] ']' | '.' (NAME | 'as')
 trailer: '(' [arglist] ')' | '[' subscriptlist ']' | '.' (NAME | 'as' | 'sizeof')
-cdecl_item: subscript NAME* ['=' (test | '*')]
+cdecl_item: subscript NAME* [CYTHON_POINTER] ['=' (test | '*')]
+# A trailing star in a template argument denotes a pointer, not multiplication.
+subscript: test [':=' test | CYTHON_POINTER] | [test] ':' [test] [sliceop]
 
 # <type>expr, &expr and C++ constructor allocation
 factor: ('+'|'-'|'~'|'&') factor | cast | new_expr | power

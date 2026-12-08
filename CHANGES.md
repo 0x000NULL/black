@@ -31,6 +31,8 @@
 - Support Cython integer suffixes, character literals, legacy raw Unicode strings
   and qualified `cython.sizeof(...)` expressions.
 - Support C++ constructor allocation expressions (`new Type(args)`) in Cython files.
+- Support pointer types in C++ template arguments, including nested templates and
+  pointer-to-pointer types.
 
 ### Configuration
 
