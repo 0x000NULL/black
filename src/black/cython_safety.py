@@ -388,7 +388,7 @@ def _lexical_fingerprint(source: str, *, optional_commas: bool = False) -> tuple
 def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tuple:
     from Cython.Compiler import Builtin, Errors, Parsing
     from Cython.Compiler.Nodes import Node
-    from Cython.Compiler.PyrexTypes import CIntType
+    from Cython.Compiler.PyrexTypes import CIntType, py_object_type
     from Cython.Compiler.Scanning import StringSourceDescriptor
 
     Errors.init_thread()
@@ -418,6 +418,10 @@ def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tu
         return value
 
     def normalize(value: Any) -> Any:
+        # Python class docstrings can produce a NameNode typed as the
+        # compiler's canonical Python object type, even before analysis.
+        if value is py_object_type:
+            return ("python_object_type",)
         if id(value) in builtin_types:
             return ("builtin_type", builtin_types[id(value)])
         if isinstance(value, Node):

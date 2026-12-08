@@ -34,6 +34,8 @@
 - Support pointer types in C++ template arguments, including nested templates and
   pointer-to-pointer types.
 
+- Support safe Cython formatting of Python classes with docstrings.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
