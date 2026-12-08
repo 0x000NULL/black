@@ -165,14 +165,41 @@ cdef int add(int a, int b):
     return a + b
 ```
 
-Other Cython syntax, such as complex declarators like arrays of function pointers, C++
-templates, `property` blocks and `for ... from` loops, is not supported yet and makes
-Black fail on the file. Neither are the `DEF`, `IF` and `ELIF` compile-time statements,
-which Cython has deprecated
-([cython/cython#4310](https://github.com/cython/cython/issues/4310)): replace `DEF` with
-a `cdef enum` or a constant from a `.pxd` file. Black cannot check that its output is
-equivalent to its input, as it does for Python code, because Python's `ast` module
-cannot parse Cython. It does check that formatting the output again changes nothing.
+Additional supported constructs include `property` blocks, `for ... from` loops,
+`not None` arguments, C tuple types, function-pointer casts, C++ templates and operator
+declarations, and the deprecated `DEF`, `IF`, `ELIF` and `ELSE` compile-time statements.
+Not every Cython construct is supported. In particular, unexpanded compiler utility
+templates are not ordinary Cython source files.
+
+#### Safety checks
+
+To use the default safe mode when formatting Cython files, install Black with its
+optional Cython dependency:
+
+```console
+python -m pip install 'black[cython]'
+black --preview example.pyx
+```
+
+The extra requires Cython 3.2.x. Formatting ordinary Python files does not require
+Cython.
+
+When formatting changes a Cython file, Black compares syntax trees produced by
+Cython's compiler parser where possible, checks comment content and association,
+and checks that a second formatting pass produces no further changes. Compiler
+directives in comments receive stricter checks.
+
+Context-dependent constructs, including compile-time conditionals and some `.pxi`
+fragments, use conservative lexical comparison instead of full syntax-tree
+comparison. For some top-level `include` and `DEF` statements, Black can compare
+non-evaluated syntax trees with markers for those statements. Black does not execute
+compile-time expressions, read included files or compile the code during these
+checks. They do not establish equivalence in every possible parent compilation
+context.
+
+If Black cannot establish equivalence using these checks, it rejects the formatting
+change in safe mode. As with Python, `--fast` bypasses equivalence and stability
+checks; it is not a substitute for verification.
 
 (labels/remove-redundant-top-level-parentheses)=
 

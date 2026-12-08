@@ -23,6 +23,10 @@
   for `cimport`, `include`, `cdef`, `cpdef` and `ctypedef` declarations, typed function
   arguments, function pointers, fused types, `...` arguments of C functions, C names,
   casts and `cdef extern from` blocks (#5569)
+- Extend Cython grammar and formatting support for C++ templates, function pointers,
+  compile-time statements, properties and C declarations (#5569)
+- Add conservative Cython syntax equivalence checks and preserve comments and compiler
+  directives during formatting (#5569)
 
 ### Configuration
 
