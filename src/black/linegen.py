@@ -560,6 +560,10 @@ class LineGenerator(Visitor[Line]):
 
     def visit_SEMI(self, leaf: Leaf) -> Iterator[Line]:
         """Remove a semicolon and put the other statement on a separate line."""
+        if self.mode.is_pyx and leaf.parent and leaf.parent.type == syms.cdef_tail:
+            # A declaration terminator has no following statement. Its NEWLINE
+            # prefix may still contain an inline comment on the declaration.
+            return
         yield from self.line()
 
     def visit_ENDMARKER(self, leaf: Leaf) -> Iterator[Line]:

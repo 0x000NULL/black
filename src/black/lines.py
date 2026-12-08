@@ -1440,6 +1440,14 @@ def is_line_short_enough(line: Line, *, mode: Mode, line_str: str = "") -> bool:
 
     if line.contains_standalone_comments():
         return False
+    if mode.is_pyx and line.comments:
+        # Do not collapse commented Cython arguments onto a single line.
+        # Invisible trailing parentheses do not count as following code.
+        following_code = False
+        for leaf in reversed(line.leaves):
+            if following_code and line.comments_after(leaf):
+                return False
+            following_code = following_code or bool(leaf.value)
     if "\n" not in line_str:
         # No multiline strings (MLS) present
         return str_width(line_str) <= mode.line_length

@@ -35,6 +35,8 @@
   pointer-to-pointer types.
 
 - Support safe Cython formatting of Python classes with docstrings.
+- Preserve separate inline comments on Cython arguments and keep comments attached
+  to C declarations when removing terminating semicolons.
 
 ### Configuration
 
