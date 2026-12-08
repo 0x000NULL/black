@@ -387,11 +387,16 @@ class LineGenerator(Visitor[Line]):
         """Visit `cdef`, `cpdef` and `ctypedef` (Cython)."""
         yield from self.line()
         for child in node.children:
-            if child.type == syms.classdef:
-                # `cdef class C:` stays on the line that `cdef` started.
+            if child.type in {syms.classdef, syms.cppclass_decl}:
+                # Class headers stay on the line that `cdef` started.
                 yield from self.visit_default(child)
             else:
                 yield from self.visit(child)
+
+    def visit_cppclass_decl(self, node: Node) -> Iterator[Line]:
+        """Start C++ class declarations without a cdef prefix on a new line."""
+        yield from self.line()
+        yield from self.visit_default(node)
 
     def visit_cdef_decorated(self, node: Node) -> Iterator[Line]:
         """Keep decorators of C declarations on separate lines."""

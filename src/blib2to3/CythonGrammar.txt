@@ -27,6 +27,8 @@ compile_time_def: 'DEF' NAME '=' test
 compile_time_if: 'IF' test ':' suite ('ELIF' test ':' suite)* ['ELSE' ':' suite]
 cython_property: "property" NAME ':' suite
 for_stmt: 'for' exprlist ('in' testlist_star_expr | ['from' expr] cython_relation NAME cython_relation expr [NAME expr]) ':' suite ['else' ':' suite]
+# Cython permits a try/else suite without an except clause.
+try_stmt: 'try' ':' suite ((except_clause ':' suite)+ ['else' ':' suite] ['finally' ':' suite] | 'else' ':' suite ['finally' ':' suite] | 'finally' ':' suite)
 cython_relation: '<' | '<=' | '>' | '>='
 decorated: decorators (classdef | funcdef | async_funcdef | cdef_stmt)
 
@@ -84,7 +86,9 @@ sizeof_expr: 'sizeof' '(' cdecl_atoms ')'
 # ctypedef void (*callback)(void *data) noexcept nogil
 #   The first parameters node is the (*name) declarator of a function pointer, the
 #   second one its arguments.
-cdef_stmt: ('cdef' | 'cpdef' | 'ctypedef') (':' cdef_suite | classdef | cdecl_atoms (classdef | cdef_tail) | '(' cdecl_atoms (',' cdecl_atoms)* ')' cdecl_atoms cdef_tail)
+cdef_stmt: ('cdef' | 'cpdef' | 'ctypedef') (':' cdef_suite | classdef | cppclass_decl | cdecl_atoms (classdef | cdef_tail) | '(' cdecl_atoms (',' cdecl_atoms)* ')' cdecl_atoms cdef_tail)
+# Inherited C++ classes contain C declarations, not a Python function suite.
+cppclass_decl: "cppclass" cdecl_atoms [parameters] [NAME] (':' cdef_suite | NEWLINE)
 cdef_tail: (parameters [parameters] [cdef_modifiers] (':' suite | [';'] NEWLINE)
             | 'from' (STRING | '*') (NAME | STRING)* ':' cdef_suite
             | ':' (cdef_suite | cdecl_atoms cdef_tail)
@@ -97,7 +101,7 @@ cdef_except_value: ('-'|'~'|'&') factor | cast | power
 # the cdef keyword, and in an extern block a string of verbatim C code.
 cdef_suite: NEWLINE INDENT (cdef_line | cdef_stmt | cdef_decorated)+ DEDENT
 cdef_decorated: decorators (cdef_line | cdef_stmt)
-cdef_line: cdecl_atoms cdef_tail | '(' cdecl_atoms (',' cdecl_atoms)* ')' (cdecl_atoms cdef_tail | NEWLINE) | pass_stmt NEWLINE | STRING NEWLINE
+cdef_line: cppclass_decl | cdecl_atoms cdef_tail | '(' cdecl_atoms (',' cdecl_atoms)* ')' (cdecl_atoms cdef_tail | NEWLINE) | pass_stmt NEWLINE | STRING NEWLINE
 
 # C function-pointer declarators can appear in template arguments.
 argument: (test [comp_for] | test ':=' test [comp_for] | test 'as' test | test '=' asexpr_test | '**' test | '*' [test [comp_for]])

@@ -145,6 +145,10 @@ rules. The following is supported:
 - C++ constructor allocation expressions, such as `new StateC(sent, length)` and
   `new vector[double](2)` (array allocation and other forms are not covered)
 - C function declarations with optional terminating semicolons
+- Cython `try`/`else` statements without an `except` clause, optionally followed by
+  `finally`
+- C++ classes with base classes, including typed constructor declarations inside
+  `cppclass Derived(Base):` blocks
 - C integer suffixes (such as `0xffffffffu` and `123ULL`), C character literals
   (such as `c'a'`) and legacy raw Unicode strings (such as `ur"text"`)
 

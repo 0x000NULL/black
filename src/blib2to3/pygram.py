@@ -170,6 +170,7 @@ class _cython_symbols(_python_symbols):
     cdef_except_value: int
     cxx_operator: int
     cdef_decorated: int
+    cppclass_decl: int
 
     def __init__(self, numbers: Mapping[str, int]) -> None:
         for name, symbol in numbers.items():

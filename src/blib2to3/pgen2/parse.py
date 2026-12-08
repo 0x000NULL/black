@@ -293,8 +293,8 @@ class Parser:
             if kw is not None:
                 return self._addtoken(kw, type, value, context)
             soft_kw = gr.soft_keywords.get(value)
-            if soft_kw is not None and value in {"operator", "new"}:
-                # Cython overload names and allocation expressions
+            if soft_kw is not None and value in {"operator", "new", "cppclass"}:
+                # Cython overload names, allocations and C++ class declarations
                 # may occur mid-statement.
                 ilabels = [soft_kw, gr.tokens[type]]
             elif soft_kw is not None and self.last_token in _SOFT_KEYWORD_PREV_TOKENS:
@@ -341,13 +341,23 @@ class Parser:
 
                 recorder.add_token(next_token_type, next_token_value)
                 counter += 1
-                if value in {"operator", "new"} and next_token_type == token.NEWLINE:
+                if (
+                    value in {"operator", "new", "cppclass"}
+                    and next_token_type == token.NEWLINE
+                ):
                     # The Cython keyword/identifier ambiguity need not survive into
                     # unrelated statements, where nested lookahead can explode.
                     force = True
                     break
 
-            ilabel = cast(int, recorder.determine_route(next_token_value, force=force))
+            if value == "cppclass" and soft_kw in recorder.ilabels:
+                # Prefer a viable C++ class header over the generic C declaration
+                # route, which would treat an inherited class body as a Python suite.
+                ilabel = soft_kw
+            else:
+                ilabel = cast(
+                    int, recorder.determine_route(next_token_value, force=force)
+                )
             assert ilabel is not None
 
         return self._addtoken(ilabel, type, value, context)
@@ -452,8 +462,8 @@ class Parser:
                 # like keywords in any other context.
                 # ('_' is also a soft keyword in the real grammar, but for our grammar
                 # it's just an expression, so we don't need to treat it specially.)
-                if value in {"operator", "new"}:
-                    # Cython overload names and allocation expressions
+                if value in {"operator", "new", "cppclass"}:
+                    # Cython overload names, allocations and C++ class declarations
                     # may occur mid-statement.
                     return [soft_kw, gr.tokens[type]]
                 if self.last_token not in _SOFT_KEYWORD_PREV_TOKENS:
