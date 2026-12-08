@@ -293,8 +293,9 @@ class Parser:
             if kw is not None:
                 return self._addtoken(kw, type, value, context)
             soft_kw = gr.soft_keywords.get(value)
-            if soft_kw is not None and value == "operator":
-                # Cython overload names may occur inside C declarations.
+            if soft_kw is not None and value in {"operator", "new"}:
+                # Cython overload names and allocation expressions
+                # may occur mid-statement.
                 ilabels = [soft_kw, gr.tokens[type]]
             elif soft_kw is not None and self.last_token in _SOFT_KEYWORD_PREV_TOKENS:
                 assert type in gr.tokens
@@ -340,8 +341,8 @@ class Parser:
 
                 recorder.add_token(next_token_type, next_token_value)
                 counter += 1
-                if value == "operator" and next_token_type == token.NEWLINE:
-                    # The overload/identifier ambiguity need not survive into
+                if value in {"operator", "new"} and next_token_type == token.NEWLINE:
+                    # The Cython keyword/identifier ambiguity need not survive into
                     # unrelated statements, where nested lookahead can explode.
                     force = True
                     break
@@ -451,8 +452,9 @@ class Parser:
                 # like keywords in any other context.
                 # ('_' is also a soft keyword in the real grammar, but for our grammar
                 # it's just an expression, so we don't need to treat it specially.)
-                if value == "operator":
-                    # Cython overload names may occur inside C declarations.
+                if value in {"operator", "new"}:
+                    # Cython overload names and allocation expressions
+                    # may occur mid-statement.
                     return [soft_kw, gr.tokens[type]]
                 if self.last_token not in _SOFT_KEYWORD_PREV_TOKENS:
                     return [gr.tokens[type]]

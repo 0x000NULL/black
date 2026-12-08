@@ -60,8 +60,9 @@ cdecl_trailer: '[' [cdecl_item (',' cdecl_item)* [',']] ']' | '.' (NAME | 'as')
 trailer: '(' [arglist] ')' | '[' subscriptlist ']' | '.' (NAME | 'as' | 'sizeof')
 cdecl_item: subscript NAME* ['=' (test | '*')]
 
-# <type>expr and &expr
-factor: ('+'|'-'|'~'|'&') factor | cast | power
+# <type>expr, &expr and C++ constructor allocation
+factor: ('+'|'-'|'~'|'&') factor | cast | new_expr | power
+new_expr: "new" cdecl_atoms '(' [arglist] ')'
 cast: '<' cdecl_atoms [parameters parameters [cdef_modifiers]] ['?'] '>' factor
 
 # sizeof(char *); the operand has to be a type or a simple name

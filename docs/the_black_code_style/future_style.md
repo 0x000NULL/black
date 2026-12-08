@@ -142,6 +142,8 @@ rules. The following is supported:
 - fused types, `ctypedef fused number_t:`
 - the `<type>value` and checked `<type?>value` casts, `&value`, `sizeof(type)`
   and qualified `cython.sizeof(type)` expressions with a simple type name
+- C++ constructor allocation expressions, such as `new StateC(sent, length)` and
+  `new vector[double](2)` (array allocation and other forms are not covered)
 - C function declarations with optional terminating semicolons
 - C integer suffixes (such as `0xffffffffu` and `123ULL`), C character literals
   (such as `c'a'`) and legacy raw Unicode strings (such as `ur"text"`)

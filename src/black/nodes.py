@@ -264,6 +264,9 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
     ):
         return NO
 
+    if t == token.LPAR and p.type == syms.new_expr:
+        return NO
+
     if t == token.LPAR and is_function_pointer_declarator(p):
         # `ctypedef int (*name)(int)`
         return SPACE
