@@ -737,32 +737,40 @@ def assert_cython_equivalent(
     except Exception as exc:
         raise ASTSafetyError(f"Cannot verify formatted Cython source: {exc}") from exc
     if before != after:
-        if before[0] == after[0] == "lexical" and before[-1] == after[-1]:
-            try:
-                if _lexical_fingerprint(
-                    _source(src), optional_commas=True
-                ) == _lexical_fingerprint(_source(dst), optional_commas=True):
-                    return
-            except Exception:
-                # Failure to prove a narrower equivalence is a rejection.
-                pass
+
+        def matching_comment_anchors() -> bool:
+            directives_before = [
+                (i, c) for i, c in enumerate(before[-1]) if c[4] is not None
+            ]
+            directives_after = [
+                (i, c) for i, c in enumerate(after[-1]) if c[4] is not None
+            ]
+            return directives_before == directives_after and _comment_anchors(
+                src
+            ) == _comment_anchors(dst)
+
+        if before[0] == after[0] == "lexical":
+            if before[-1] == after[-1]:
+                try:
+                    if _lexical_fingerprint(
+                        _source(src), optional_commas=True
+                    ) == _lexical_fingerprint(_source(dst), optional_commas=True):
+                        return
+                except Exception:
+                    # Failure to prove a narrower equivalence is a rejection.
+                    pass
             if not pxi:
                 try:
-                    if _contextual_ast(src, pxd=pxd) == _contextual_ast(dst, pxd=pxd):
+                    if (
+                        _contextual_ast(src, pxd=pxd) == _contextual_ast(dst, pxd=pxd)
+                        and matching_comment_anchors()
+                    ):
                         return
                 except Exception:
                     pass
         if before[0] in {"ast", "fragment"} and before[:2] == after[:2]:
             try:
-                directives_before = [
-                    (i, c) for i, c in enumerate(before[-1]) if c[4] is not None
-                ]
-                directives_after = [
-                    (i, c) for i, c in enumerate(after[-1]) if c[4] is not None
-                ]
-                if directives_before == directives_after and _comment_anchors(
-                    src
-                ) == _comment_anchors(dst):
+                if matching_comment_anchors():
                     return
             except ValueError:
                 pass

@@ -237,7 +237,9 @@ string payloads and comment positions remain significant. For some top-level `in
 non-evaluated syntax trees with markers for those statements. Black does not execute
 compile-time expressions, read included files or compile the code during these
 checks. They do not establish equivalence in every possible parent compilation
-context.
+context. When comparing non-evaluated contextual syntax trees, Black also requires
+matching unique token anchors for ordinary comments and unchanged strict anchors
+for directives, including when statement splitting changes logical offsets.
 
 If Black cannot establish equivalence using these checks, it rejects the formatting
 change in safe mode. As with Python, `--fast` bypasses equivalence and stability
