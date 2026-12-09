@@ -212,7 +212,9 @@ optional punctuation is removed. Compiler directives are not adjusted by this
 restoration step.
 For simple unescaped multiline strings, a change of triple-quote delimiter does not
 by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
-still checks the string contents. Floating-point literal spelling changes such as
+still checks the string contents. Cython string escape capitalization is preserved
+because the same literal can have a bytes representation in a C type context.
+Floating-point literal spelling changes such as
 `.5` to `0.5` and `1E-4` to `1e-4` are recognized by AST verification without
 converting the literal to a machine floating-point value. Nested plain statement
 lists created by semicolon-separated statements are compared in execution order,

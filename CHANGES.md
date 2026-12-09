@@ -53,6 +53,9 @@
 - Recognize equivalent decimal floating-point spellings in conservative Cython
   lexical verification of context-dependent files.
 
+- Preserve Cython string escape spelling when Unicode escapes could also be
+  interpreted as literal bytes.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->

@@ -676,7 +676,10 @@ class LineGenerator(Visitor[Line]):
         if self.mode.is_pyx and re.match(r"(?i)(?:c|ur|ru)[\"']", leaf.value):
             yield from self.visit_default(leaf)
             return
-        normalize_unicode_escape_sequences(leaf)
+        # Cython can interpret an unprefixed literal as bytes depending on its
+        # type context. Unicode escape spelling may then be significant.
+        if not self.mode.is_pyx:
+            normalize_unicode_escape_sequences(leaf)
 
         if (
             not self.mode.is_pyx
@@ -821,7 +824,8 @@ class LineGenerator(Visitor[Line]):
         if any(child.type == STANDALONE_COMMENT for child in node.children):
             yield from self.visit_default(node)
             return
-        normalize_fstring_unicode_escape_sequences(node)
+        if not self.mode.is_pyx:
+            normalize_fstring_unicode_escape_sequences(node)
         # currently we don't want to format and split f-strings at all.
         string_leaf = fstring_tstring_to_string(node)
         node.replace(string_leaf)
@@ -842,7 +846,8 @@ class LineGenerator(Visitor[Line]):
         if any(child.type == STANDALONE_COMMENT for child in node.children):
             yield from self.visit_default(node)
             return
-        normalize_fstring_unicode_escape_sequences(node)
+        if not self.mode.is_pyx:
+            normalize_fstring_unicode_escape_sequences(node)
         # currently we don't want to format and split t-strings at all.
         string_leaf = fstring_tstring_to_string(node)
         node.replace(string_leaf)
