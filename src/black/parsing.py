@@ -10,7 +10,7 @@ from collections.abc import Collection, Iterator
 from black.mode import VERSION_TO_FEATURES, Feature, TargetVersion, supports_feature
 from black.nodes import syms
 from blib2to3 import pygram
-from blib2to3.pgen2 import driver
+from blib2to3.pgen2 import driver, token
 from blib2to3.pgen2.grammar import Grammar
 from blib2to3.pgen2.parse import ParseError
 from blib2to3.pgen2.tokenize import TokenError
@@ -43,7 +43,11 @@ class InvalidInput(ValueError):
         return str(self.args[0])
 
 
-def get_grammars(target_versions: set[TargetVersion]) -> list[Grammar]:
+def get_grammars(
+    target_versions: set[TargetVersion], cython: bool = False
+) -> list[Grammar]:
+    if cython:
+        return [pygram.get_cython_grammar()]
     if not target_versions:
         # No target_version specified, so try all grammars.
         return [
@@ -75,13 +79,15 @@ def get_grammars(target_versions: set[TargetVersion]) -> list[Grammar]:
 
 
 def lib2to3_parse(
-    src_txt: str, target_versions: Collection[TargetVersion] = ()
+    src_txt: str,
+    target_versions: Collection[TargetVersion] = (),
+    cython: bool = False,
 ) -> Node:
     """Given a string with source, return the lib2to3 Node."""
     if not src_txt.endswith("\n"):
         src_txt += "\n"
 
-    grammars = get_grammars(set(target_versions))
+    grammars = get_grammars(set(target_versions), cython)
     if target_versions:
         max_tv = max(target_versions, key=lambda tv: tv.value)
         tv_str = f" for target version {max_tv.pretty()}"
@@ -141,6 +147,38 @@ def lib2to3_parse(
 
     if isinstance(result, Leaf):
         result = Node(syms.file_input, [result])
+    if cython:
+        # The shared expression grammar admits a bare star so that an anonymous
+        # C function pointer can be represented in a C++ template argument.
+        # Do not extend that exception to ordinary function calls.
+        for leaf in result.leaves():
+            parent = leaf.parent
+            if (
+                leaf.type != token.STAR
+                or parent is None
+                or parent.type not in {syms.trailer, syms.arglist}
+            ):
+                continue
+            ancestor = parent.parent
+            inside_type = False
+            while ancestor is not None:
+                if ancestor.type == syms.cdecl_trailer:
+                    inside_type = True
+                    break
+                ancestor = ancestor.parent
+            if not (
+                inside_type
+                and parent.type == syms.trailer
+                and len(parent.children) == 3
+                and parent.next_sibling is not None
+                and parent.next_sibling.type == syms.trailer
+            ):
+                raise InvalidInput(
+                    f"cannot parse: {leaf.lineno}:{leaf.column}: bare star outside C"
+                    " function-pointer type",
+                    leaf.lineno,
+                    leaf.column,
+                )
     return result
 
 

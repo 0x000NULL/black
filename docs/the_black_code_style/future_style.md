@@ -13,6 +13,8 @@ experimental, feedback and issue reports are highly encouraged!
 
 Currently, the following features are included in the preview style:
 
+- `hug_parens_with_braces_and_square_brackets`: More compact formatting of nested
+  brackets. ([see below](labels/hug-parens))
 - `blank_line_after_stub_method`: Add the usual blank lines after a class whose last
   method has an ellipsis body, while keeping consecutive stub methods together.
 - `normalize_tstring_prefix`: Lowercase the `T` prefix of t-strings (for example,
@@ -24,6 +26,11 @@ Currently, the following features are included in the preview style:
   "hugging" logic (removing whitespace around `**` in simple expressions), which applies
   also in the rare case the exponentiation is split into separate lines.
   ([see below](labels/simplify-power-operator))
+- `split_implicit_string_concatenations_at_newlines`: Put each string literal of an
+  implicit string concatenation on its own line inside the surrounding brackets when the
+  literal ends with a newline, instead of joining them onto a single line. Note that the
+  unstable `string_processing` style merges implicitly concatenated strings and takes
+  precedence, so this feature has no effect while it is also enabled.
 - `wrap_long_dict_values_in_parens`: Add parentheses around long values in dictionaries.
   ([see below](labels/wrap-long-dict-values))
 - `fix_if_guard_explosion_in_case_statement`: fixed exploding of the if guard in case
@@ -46,7 +53,8 @@ Currently, the following features are included in the preview style:
   left operand when the right operand is a bracketed expression that has to break
   anyway; let the bracket explode instead. ([see below](labels/hug-comparator))
 - `parenthesize_tuple_in_yield`: Add parentheses around tuple expressions in `yield`
-  statements.
+  statements, and remove redundant parentheses around such `yield` expressions.
+  ([see below](labels/parenthesize-tuple-in-yield))
 - `fmt_off_class_blank_lines`: Preserve two blank lines before a top-level class whose
   definition starts inside a `# fmt: off` block after an import.
 - `remove_redundant_generator_parentheses`: Remove redundant parentheses around
@@ -57,14 +65,19 @@ Currently, the following features are included in the preview style:
 - `remove_redundant_unpacking_parentheses`: Remove redundant parentheses around
   individual variables in unpacking targets.
   ([see below](labels/remove-redundant-unpacking-parentheses))
+- `split_commented_method_chains`: Split long method chains consistently when a
+  standalone comment separates two calls.
 - `fix_magic_trailing_comma_trailer_split`: When a magic trailing comma forces a line to
   split, split only at the brackets holding that comma. Trailers after them, such as
   `[1,][2](3)`, stay on the closing line.
 - `keep_dict_keys_with_operators`: Keep dictionary keys containing operators together on
   one line when the value can be wrapped onto a new line.
   ([see below](labels/keep-dict-keys-with-operators))
+- `keep_long_single_imports`: Keep `from` imports with one imported name on a single
+  line even when they exceed the line length, unless they have comments or a magic
+  trailing comma.
 - `keep_commented_expressions_together`: Do not split expressions on delimiters (such as
-  binary operators, comparisons, or comprehensions) inside brackets when preceded by a
+  binary operators, comparisons, or comprehensions) inside brackets that contain a
   standalone comment if the expression fits within the line length limit.
   ([see below](labels/keep-commented-expressions-together))
 - `avoid_parens_for_unbreakable_rhs_in_assignments`: Avoid adding unnecessary
@@ -79,8 +92,185 @@ Currently, the following features are included in the preview style:
   indexing or subscripts) onto multiple lines when an earlier bracket split exceeds the
   line length limit only due to a trailing comment.
   ([see below](labels/keep-trailers-on-bracket-comment-overflow))
+- `remove_redundant_subscript_parentheses`: Remove redundant parentheses in subscripts
+  and indexing operators.
+- `remove_redundant_top_level_parentheses`: Remove redundant parentheses around simple
+  top-level expressions. ([see below](labels/remove-redundant-top-level-parentheses))
 - `remove_redundant_list_parentheses`: Remove redundant parentheses around list literals
   and list comprehensions. ([see below](labels/remove-redundant-list-parentheses))
+- `remove_redundant_comparison_parentheses`: Remove redundant parentheses around
+  operands in comparison expressions.
+  ([see below](labels/remove-redundant-comparison-parentheses))
+- `end_fmt_off_at_closing_bracket`: Correctly indent `# fmt: off` comments inside
+  brackets, such as function calls, and fix a crash when one comes right before a lone
+  name, number or string.
+- `parenthesize_one_item_sequence_patterns`: Add parentheses around one-item sequence
+  patterns in `case` statements, such as `case x,:`.
+- `split_async_function_arguments_before_type_parameters`: Split long async function
+  argument lists before parentheses in type parameter bounds.
+- `split_standalone_boolean_expressions`: Split long standalone `and` and `or`
+  expressions across multiple lines.
+- `wrap_long_string_return_type`: Wrap long string return types in parentheses. Restores
+  behavior that was regressed in 26.10.0.
+- `cython_support`: Format Cython files (`.pyx`, `.pxd` and `.pxi`).
+  ([see below](labels/cython-support))
+
+(labels/cython-support)=
+
+### Cython files
+
+With this feature enabled, Black formats the files with a `.pyx`, `.pxd` or `.pxi`
+suffix that you pass to it as Cython rather than Python. They are not formatted when
+Black looks for files in a directory, unless the `--include` option matches them, for
+example `--include '\.(pyi?|pyx|pxd|pxi)$'`.
+
+Black parses them with a Cython grammar, which is the Python grammar with some extra
+rules. The following is supported:
+
+- `cimport`, `from ... cimport ...` and `include "file.pxi"`
+- `cdef`, `cpdef` and `ctypedef` declarations of variables, functions, structs, unions,
+  enums, classes and `extern from` blocks, and `cdef:` blocks of declarations
+- forward declarations of classes, `cdef class C(Base)`
+- C names for declared names, as in `ctypedef int vint "volatile int"`
+- C types in declarations and in the arguments of `def` functions, including pointers,
+  `unsigned long`, `np.ndarray[double, ndim=2]` and `double[:, ::1]`
+- function pointers, such as `ctypedef void (*callback)(void *data) noexcept nogil`, in
+  declarations and in arguments
+- the `except` (including `except? -1`) and `nogil` clauses after the arguments of a
+  function, and `...` at the end of the arguments of a C function, as in
+  `int printf(const char *fmt, ...)`
+- fused types, `ctypedef fused number_t:`
+- the `<type>value` and checked `<type?>value` casts, `&value`, `sizeof(type)`
+  and qualified `cython.sizeof(type)` expressions with a simple type name
+- C++ constructor allocation expressions, such as `new StateC(sent, length)` and
+  `new vector[double](2)` (array allocation and other forms are not covered)
+- C function declarations with optional terminating semicolons
+- Cython `try`/`else` statements without an `except` clause, optionally followed by
+  `finally`
+- C++ classes with base classes, including typed constructor declarations inside
+  `cppclass Derived(Base):` blocks
+- C integer suffixes (such as `0xffffffffu` and `123ULL`), C character literals
+  (such as `c'a'`) and legacy raw Unicode strings (such as `ur"text"`)
+
+String prefixes are normalised as in Python, except that `u` is kept, because with
+`language_level=2` a string without it is bytes. C-specific integer suffixes,
+character literals and legacy raw Unicode string spellings are preserved rather
+than normalized as ordinary Python literals.
+
+The `*` of a pointer goes with the name (`cdef char *name`) in declarations and with the
+type in casts (`<char*>value`):
+
+```python
+# Before
+from libc.stdlib cimport malloc,free
+cdef char* buf = <char *> malloc(10)
+cdef int add(int a,int b):
+    return a+b
+
+# After (with --preview)
+from libc.stdlib cimport malloc, free
+
+cdef char *buf = <char*>malloc(10)
+
+
+cdef int add(int a, int b):
+    return a + b
+```
+
+Additional supported constructs include `property` blocks, `for ... from` loops,
+`not None` arguments, C tuple types, function-pointer casts, C++ templates and operator
+declarations, and the deprecated `DEF`, `IF`, `ELIF` and `ELSE` compile-time statements.
+Pointer template arguments are formatted with the star next to the type, for example
+`vector[double*]`, `vector[int**]`, and `vector[vector[int*]*]`. Arithmetic inside
+subscripts retains normal Python spacing rules.
+
+Not every Cython construct is supported. In particular, unexpanded compiler utility
+templates are not ordinary Cython source files.
+
+#### Safety checks
+
+To use the default safe mode when formatting Cython files, install Black with its
+optional Cython dependency:
+
+```console
+python -m pip install 'black[cython]'
+black --preview example.pyx
+```
+
+The extra requires Cython 3.2.x. Formatting ordinary Python files does not require
+Cython.
+
+When formatting changes a Cython file, Black compares syntax trees produced by
+Cython's compiler parser where possible, checks comment content and association,
+and checks that a second formatting pass produces no further changes. Compiler
+directives in comments receive stricter checks. Python class docstrings in Cython
+files are included in syntax-tree verification. Inline comments on separate Cython
+arguments are kept separate, and removing a terminating C declaration semicolon
+does not detach its trailing comment. Unusual indentation of standalone comments
+is retained when their unique surrounding token anchors are unchanged, even if
+optional punctuation is removed or a decimal float spelling is normalized exactly. Compiler directives are not adjusted by this
+restoration step. Paired standalone `# fmt: off` and `# fmt: on` regions are
+restored verbatim when the nonblank payload and logical comment positions match,
+including when the closing directive would otherwise move across a dedent.
+Unpaired or ambiguous regions are not restored. Inline comments following `and` or
+`or` stay attached to the operator when splitting Cython expressions.
+Parentheses around exception tuples are retained in Cython, because an
+unparenthesized comma may bind an exception rather than catch multiple types.
+For simple unescaped multiline strings, a change of triple-quote delimiter does not
+by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
+still checks the string contents. Cython string escape capitalization is preserved
+because the same literal can have a bytes representation in a C type context.
+Floating-point literal spelling changes such as
+`.5` to `0.5` and `1E-4` to `1e-4` are recognized by AST verification without
+converting the literal to a machine floating-point value. Nested plain statement
+lists created by semicolon-separated statements are compared in execution order,
+without flattening control-flow constructs or changing their scope.
+
+Context-dependent constructs, including compile-time conditionals and some `.pxi`
+fragments, use conservative lexical comparison instead of full syntax-tree
+comparison. The lexical check also recognizes the same exact decimal float
+spelling changes, without rounding or discarding significant digits. It recognizes
+redundant parentheses around whole assignment values and if/elif conditions,
+trailing commas in parenthesized imports, and quote-only changes to explicit byte
+strings containing unchanged NUL escapes. Other grouping, tuple separators,
+string payloads and comment positions remain significant. For some top-level `include` and `DEF` statements, Black can compare
+non-evaluated syntax trees with markers for those statements. Black does not execute
+compile-time expressions, read included files or compile the code during these
+checks. They do not establish equivalence in every possible parent compilation
+context. When comparing non-evaluated contextual syntax trees, Black requires
+identical logical comment fingerprints and significant-token offsets, or matching
+unique token anchors for ordinary comments and unchanged strict anchors for
+directives. The additional token-offset check prevents statement splitting from
+disguising comment movement.
+
+If Black cannot establish equivalence using these checks, it rejects the formatting
+change in safe mode. As with Python, `--fast` bypasses equivalence and stability
+checks; it is not a substitute for verification.
+
+(labels/remove-redundant-top-level-parentheses)=
+
+### Remove parentheses around simple top-level expressions
+
+Redundant outer parentheses are removed from simple top-level expression statements
+(such as `(x)`, `(1)`, `(yield 42)`, `([])`, `({})`, `(a + b)`):
+
+```python
+# Before
+(x)
+(1)
+(yield 42)
+([])
+({})
+(a + b)
+
+# After (with --preview)
+x
+1
+yield 42
+[]
+{}
+a + b
+```
 
 (labels/remove-redundant-list-parentheses)=
 
@@ -98,6 +288,26 @@ foo(([1, 2]))
 []
 [1, 2]
 foo([1, 2])
+```
+
+(labels/remove-redundant-comparison-parentheses)=
+
+### Redundant comparison parentheses
+
+Black removes redundant parentheses around operands in comparison expressions:
+
+```python
+# Before
+assert name == ("CommonName")
+x = (1) < (2) <= (3)
+if (foo()) == (bar()):
+    pass
+
+# After (with --preview)
+assert name == "CommonName"
+x = 1 < 2 <= 3
+if foo() == bar():
+    pass
 ```
 
 (labels/keep-trailers-on-bracket-comment-overflow)=
@@ -243,9 +453,9 @@ self.message_user(
 ### Keep commented expressions together
 
 Black previously split expressions containing delimiters (such as binary operators,
-comparisons, or comprehensions) across multiple lines when placed after a standalone
-comment inside brackets (such as lists or function calls), even if the expression was
-well within the line length limit:
+comparisons, or comprehensions) across multiple lines when a standalone comment sat
+inside the brackets around them (such as lists or function calls), even if the
+expression was well within the line length limit:
 
 ```python
 # Before
@@ -685,27 +895,38 @@ assert (
 )
 ```
 
-## Unstable style
+(labels/parenthesize-tuple-in-yield)=
 
-(labels/unstable-style)=
+### Parentheses around tuples in `yield`
 
-In the past, the preview style included some features with known bugs, so that we were
-unable to move these features to the stable style. Therefore, such features are now
-moved to the `--unstable` style. All features in the `--preview` style are expected to
-make it to next year's stable style; features in the `--unstable` style will be
-stabilized only if issues with them are fixed. If bugs are discovered in a `--preview`
-feature, it is demoted to the `--unstable` style. To avoid thrash when a feature is
-demoted from the `--preview` to the `--unstable` style, users can use the
-`--enable-unstable-feature` flag to enable specific unstable features.
+Tuples in `yield` statements get parentheses the same way as in `return` statements:
+always for a one-element tuple, and when a longer tuple has to be split, so a split
+tuple no longer looks as if only its first element is yielded. Redundant parentheses
+around the `yield` itself are removed as well:
 
-(labels/unstable-features)=
+```python
+# Before
+def f():
+    yield x,
+    x = (yield a, b)
+    (
+        yield long_variable_name_one,
+        long_variable_name_two,
+        long_variable_name_three,
+        long_variable_name_four,
+    )
 
-The unstable style additionally includes the following features:
-
-- `hug_parens_with_braces_and_square_brackets`: More compact formatting of nested
-  brackets. ([see below](labels/hug-parens))
-- `string_processing`: Split long string literals and related changes.
-  ([see below](labels/string-processing))
+# After (with --preview)
+def f():
+    yield (x,)
+    x = yield a, b
+    yield (
+        long_variable_name_one,
+        long_variable_name_two,
+        long_variable_name_three,
+        long_variable_name_four,
+    )
+```
 
 (labels/hug-parens)=
 
@@ -781,13 +1002,41 @@ foo(
 )
 ```
 
+## Unstable style
+
+(labels/unstable-style)=
+
+In the past, the preview style included some features with known bugs, so that we were
+unable to move these features to the stable style. Therefore, such features are now
+moved to the `--unstable` style. All features in the `--preview` style are expected to
+make it to next year's stable style; features in the `--unstable` style will be
+stabilized only if issues with them are fixed. If bugs are discovered in a `--preview`
+feature, it is demoted to the `--unstable` style. To avoid thrash when a feature is
+demoted from the `--preview` to the `--unstable` style, users can use the
+`--enable-unstable-feature` flag to enable specific unstable features.
+
+(labels/unstable-features)=
+
+The unstable style additionally includes the following features:
+
+- `string_processing`: Split long string literals and related changes.
+  ([see below](labels/string-processing))
+
 (labels/string-processing)=
 
 ### Improved string processing
 
 _Black_ will split long string literals and merge short ones. Parentheses are used where
 appropriate. When split, parts of f-strings that don't need formatting are converted to
-plain strings. f-strings will not be merged if they contain internal quotes and it would
-change their quotation mark style. Line continuation backslashes are converted into
-parenthesized strings. Unnecessary parentheses are stripped. The stability and status of
-this feature is tracked in [this issue](https://github.com/psf/black/issues/2188).
+plain strings. Short raw strings are merged only when their prefixes and quotation marks
+match and the resulting line fits within the line length limit. Their backslashes are
+preserved; raw f-strings are not merged, and raw groups whose estimated merged line
+exceeds the line length limit remain separate. f-strings will not be merged if they
+contain internal quotes and it would change their quotation mark style. Line
+continuation backslashes are converted into parenthesized strings. Unnecessary
+parentheses are stripped. The stability and status of this feature is tracked in
+[this issue](https://github.com/psf/black/issues/2188).
+
+Long strings on the right-hand side of binary and augmented assignment operators are
+also split, including operators overloaded by objects such as `pathlib.Path`. Middle
+operands of operator chains can also be wrapped and split.

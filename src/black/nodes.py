@@ -15,7 +15,8 @@ from blib2to3.pytree import NL, Leaf, Node, type_repr
 
 # The CLI cache directory is not known until Click parses the command line.
 pygram.initialize(save=False)
-syms: Final = pygram.python_symbols
+# Numbered as in the Python grammar, so it serves Cython trees too.
+syms: Final = pygram.cython_symbols
 
 
 # types
@@ -35,6 +36,7 @@ STATEMENT: Final = {
     syms.with_stmt,
     syms.funcdef,
     syms.classdef,
+    syms.cdef_tail,
     syms.match_stmt,
     syms.case_block,
 }
@@ -93,6 +95,7 @@ TEST_DESCENDANTS: Final = {
     syms.not_test,
     syms.comparison,
     syms.star_expr,
+    syms.subscript_star,
     syms.expr,
     syms.xor_expr,
     syms.and_expr,
@@ -177,6 +180,58 @@ class Visitor(Generic[T]):
                 yield from self.visit(child)
 
 
+CYTHON_TYPE_PARENTS: Final = {
+    syms.cast,
+    syms.cdecl_atoms,
+    syms.cdecl_declarator,
+    syms.cdecl_item,
+    syms.cdecl_trailer,
+    syms.sizeof_expr,
+}
+CYTHON_POINTER_PARENTS: Final = {syms.cdecl_atoms, syms.cdecl_declarator}
+POINTER_OPERATORS: Final = {token.STAR, token.DOUBLESTAR, token.AMPER}
+
+
+def _cython_type_whitespace(t: int, p: Node, prev: NL | None) -> str | None:
+    """Whitespace for a leaf in a Cython C type, or None to use the general rules.
+
+    Pointer operators hug the name that follows (`char *p`), but not in a cast
+    (`<char*>p`). Brackets and dots hug what precedes them (`np.ndarray[double]`).
+    """
+    if p.type in {syms.cast, syms.sizeof_expr}:
+        return "" if prev else None
+    if p.type == syms.cdecl_trailer:
+        return "" if t in {token.LSQB, token.DOT} or prev_is(prev, token.DOT) else None
+    if p.type == syms.cdecl_item:
+        # Buffer arguments: `ndim=2`
+        return "" if t == token.EQUAL or prev_is(prev, token.EQUAL) else None
+    if prev is None:
+        return "" if parent_type(p) in {syms.cast, syms.sizeof_expr} else None
+    if prev.type in POINTER_OPERATORS:
+        return ""
+    if t in POINTER_OPERATORS:
+        return "" if parent_type(p) in {syms.cast, syms.sizeof_expr} else " "
+    return None
+
+
+def is_function_pointer_declarator(node: NL) -> bool:
+    """Is this the `(*name)` of a Cython function pointer declaration?
+
+    It is parsed as a first `parameters` node, followed by the arguments.
+    """
+    return (
+        node.type == syms.parameters
+        and node.parent is not None
+        and node.parent.type in {syms.cdef_tail, syms.tname}
+        and node.next_sibling is not None
+        and node.next_sibling.type == syms.parameters
+    )
+
+
+def prev_is(prev: NL | None, type: int) -> bool:
+    return prev is not None and prev.type == type
+
+
 def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
     """Return whitespace prefix if needed for the given `leaf`.
 
@@ -209,7 +264,32 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
     ):
         return NO
 
+    if t == token.LPAR and p.type == syms.new_expr:
+        return NO
+
+    if t == token.LPAR and is_function_pointer_declarator(p):
+        # `ctypedef int (*name)(int)`
+        return SPACE
+
+    if t == token.CYTHON_POINTER:
+        return NO
+
+    if t == token.QUESTION:
+        # `except? -1` (Cython)
+        return NO
+
     prev = leaf.prev_sibling
+    if p.type == syms.cxx_operator:
+        return SPACE if prev is None or t == token.NAME else NO
+    if p.type == syms.cdef_except_value and prev is not None:
+        return NO
+    if p.type == syms.cdef_modifiers and prev_is(prev, token.PLUS):
+        return SPACE if v == "nogil" else NO
+    if p.type in CYTHON_TYPE_PARENTS:
+        cython_whitespace = _cython_type_whitespace(t, p, prev)
+        if cython_whitespace is not None:
+            return cython_whitespace
+
     if not prev:
         prevp = preceding_leaf(p)
         if not prevp or prevp.type in OPENING_BRACKETS:
@@ -224,6 +304,14 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
 
             return SPACE
 
+        if (
+            prevp.type == token.GREATER
+            and prevp.parent
+            and prevp.parent.type == syms.cast
+        ):
+            # <type>operand
+            return NO
+
         if prevp.type == token.EQUAL:
             if prevp.parent:
                 if prevp.parent.type in {
@@ -231,6 +319,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
                     syms.argument,
                     syms.parameters,
                     syms.varargslist,
+                    syms.cdecl_item,
                 }:
                     return NO
 
@@ -242,7 +331,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
 
         elif (
             prevp.type == token.STAR
-            and parent_type(prevp) == syms.star_expr
+            and parent_type(prevp) in (syms.star_expr, syms.subscript_star)
             and parent_type(prevp.parent) in (syms.subscriptlist, syms.tname_star)
         ):
             # No space between typevar tuples or unpacking them.
@@ -355,7 +444,10 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         # indexing
         if not prev:
             assert p.parent is not None, "subscripts are always parented"
-            if p.parent.type == syms.subscriptlist:
+            if p.parent.type == syms.subscriptlist or (
+                p.parent.type in {syms.cdecl_trailer, syms.cdecl_item}
+                and prevp.type == token.COMMA
+            ):
                 return SPACE
 
             return NO
@@ -376,7 +468,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
         if prev and prev.type == token.DOUBLESTAR:
             return NO
 
-    elif p.type in {syms.factor, syms.star_expr}:
+    elif p.type in {syms.factor, syms.star_expr, syms.subscript_star}:
         # unary ops
         if not prev:
             prevp = preceding_leaf(p)
@@ -403,7 +495,7 @@ def whitespace(leaf: Leaf, *, complex_subscript: bool, mode: Mode) -> str:
                 return NO
 
         elif t == token.NAME:
-            if v == "import":
+            if v in {"import", "cimport"}:
                 return SPACE
 
             if prev and prev.type == token.DOT:
@@ -641,6 +733,16 @@ def is_one_tuple(node: LN) -> bool:
     )
 
 
+def is_one_element_subscript(node: LN) -> bool:
+    """Return True if `node` is a subscript trailer with one element, like `[x,]`."""
+    return (
+        node.type == syms.trailer
+        and node.children[1].type == syms.subscriptlist
+        and len(node.children[1].children) == 2
+        and node.children[1].children[1].type == token.COMMA
+    )
+
+
 def is_tuple(node: LN) -> bool:
     """Return True if `node` holds a tuple."""
     if node.type != syms.atom:
@@ -834,7 +936,7 @@ def is_vararg(leaf: Leaf, within: set[NodeType]) -> bool:
         return False
 
     p = leaf.parent
-    if p.type == syms.star_expr:
+    if p.type in {syms.star_expr, syms.subscript_star}:
         # Star expressions are also used as assignment targets in extended
         # iterable unpacking (PEP 3132).  See what its parent is instead.
         if not p.parent:
@@ -879,8 +981,14 @@ def is_parent_function_or_class(node: Node) -> bool:
 
 def is_stub_suite(node: Node) -> bool:
     """Return True if `node` is a suite with a stub body."""
-    if node.parent is not None and not is_parent_function_or_class(node):
-        return False
+    if node.parent is not None:
+        if not is_parent_function_or_class(node):
+            return False
+        # A header left as is (`# fmt: skip`, or outside `--line-ranges`) has become
+        # a STANDALONE_COMMENT, so the suite no longer follows the colon and the
+        # body can't be joined onto the header line.
+        if node.prev_sibling is None or node.prev_sibling.type != token.COLON:
+            return False
 
     # If there is a comment, we want to keep it.
     if node.prefix.strip():
@@ -957,7 +1065,11 @@ def is_import(leaf: Leaf) -> bool:
         or (
             t == token.NAME
             and (
-                (v == "import" and p and p.type == syms.import_name)
+                (
+                    v in {"import", "cimport", "include"}
+                    and p
+                    and p.type == syms.import_name
+                )
                 or (v == "from" and p and p.type == syms.import_from)
             )
         )
