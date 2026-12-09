@@ -220,7 +220,8 @@ without flattening control-flow constructs or changing their scope.
 
 Context-dependent constructs, including compile-time conditionals and some `.pxi`
 fragments, use conservative lexical comparison instead of full syntax-tree
-comparison. For some top-level `include` and `DEF` statements, Black can compare
+comparison. The lexical check also recognizes the same exact decimal float
+spelling changes, without rounding or discarding significant digits. For some top-level `include` and `DEF` statements, Black can compare
 non-evaluated syntax trees with markers for those statements. Black does not execute
 compile-time expressions, read included files or compile the code during these
 checks. They do not establish equivalence in every possible parent compilation

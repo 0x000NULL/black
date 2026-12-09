@@ -343,6 +343,18 @@ def _optional_argument_commas(source: str) -> set[tuple[int, int]]:
     return locations
 
 
+def _float_spelling(value: str) -> str:
+    """Normalize exact decimal float spellings without rounding."""
+    if not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value):
+        return value
+    mantissa, sep, exponent = value.lower().partition("e")
+    if mantissa.startswith("."):
+        mantissa = "0" + mantissa
+    if mantissa.endswith("."):
+        mantissa += "0"
+    return mantissa + sep + exponent
+
+
 def _lexical_fingerprint(source: str, *, optional_commas: bool = False) -> tuple:
     """Compare actual Cython lexer tokens, including indentation and newlines.
 
@@ -402,6 +414,8 @@ def _lexical_fingerprint(source: str, *, optional_commas: bool = False) -> tuple
             continue
         if kind == "INT" and re.fullmatch(r"0[xX][0-9a-fA-F_]+", value):
             value = value.lower()
+        if kind == "FLOAT":
+            value = _float_spelling(value)
         if kind != "commentline":
             result.append((kind, value))
         i += 1
@@ -436,17 +450,8 @@ def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tu
             r"0[xX][0-9a-fA-F_]+", value
         ):
             return value.lower()
-        if type(node).__name__ == "FloatNode" and re.fullmatch(
-            r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value
-        ):
-            # Preserve every significant digit and the exponent. Only normalize
-            # spelling changes that cannot alter the literal's exact value.
-            mantissa, sep, exponent = value.lower().partition("e")
-            if mantissa.startswith("."):
-                mantissa = "0" + mantissa
-            if mantissa.endswith("."):
-                mantissa += "0"
-            return mantissa + sep + exponent
+        if type(node).__name__ == "FloatNode":
+            return _float_spelling(value)
         return value
 
     def statements(node: StatListNode):

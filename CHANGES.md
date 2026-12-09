@@ -50,6 +50,9 @@
 - Recognize equivalent Cython statement lists when splitting semicolon-separated
   statements into separate lines, without ignoring statement order or control flow.
 
+- Recognize equivalent decimal floating-point spellings in conservative Cython
+  lexical verification of context-dependent files.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
