@@ -68,6 +68,9 @@
 - Preserve Cython comment anchors across equivalent decimal float spellings.
 - Compare unique ordinary comment anchors alongside non-evaluated contextual Cython
   ASTs, so splitting statements preserves comment association.
+- Avoid rejecting contextual Cython formatting when strict comment fingerprints
+  and significant-token offsets already match, even if alternative token anchors
+  are ambiguous.
 
 ### Configuration
 

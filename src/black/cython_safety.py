@@ -180,6 +180,30 @@ def restore_comment_indentation(source: str, formatted: str) -> str:
     return "\n".join(lines)
 
 
+def _comment_token_offsets(source: str) -> tuple[int, ...]:
+    """Count significant tokens preceding each comment, across statement splits.
+
+    Used only with identical strict comment fingerprints and contextual ASTs.
+    This prevents a statement split from disguising a relocated comment.
+    """
+    offsets = []
+    offset = 0
+    for kind, value, *_ in tokenize.tokenize(
+        _source(source), pygram.get_cython_grammar()
+    ):
+        if kind == token.COMMENT:
+            offsets.append(offset)
+        elif kind not in {
+            token.NEWLINE,
+            token.NL,
+            token.INDENT,
+            token.DEDENT,
+            token.ENDMARKER,
+        } and not (kind == token.OP and value in {"(", ")", ",", ";"}):
+            offset += 1
+    return tuple(offsets)
+
+
 def _comment_anchors(source: str) -> tuple:
     """Context anchors for ordinary comments when AST equivalence is established.
 
@@ -761,11 +785,13 @@ def assert_cython_equivalent(
                     pass
             if not pxi:
                 try:
-                    if (
-                        _contextual_ast(src, pxd=pxd) == _contextual_ast(dst, pxd=pxd)
-                        and matching_comment_anchors()
-                    ):
-                        return
+                    if _contextual_ast(src, pxd=pxd) == _contextual_ast(dst, pxd=pxd):
+                        if (
+                            before[-1] == after[-1]
+                            and _comment_token_offsets(src)
+                            == _comment_token_offsets(dst)
+                        ) or matching_comment_anchors():
+                            return
                 except Exception:
                     pass
         if before[0] in {"ast", "fragment"} and before[:2] == after[:2]:
