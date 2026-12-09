@@ -436,8 +436,17 @@ def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tu
             r"0[xX][0-9a-fA-F_]+", value
         ):
             return value.lower()
-        if type(node).__name__ == "FloatNode" and re.fullmatch(r"[0-9]+\.", value):
-            return value + "0"
+        if type(node).__name__ == "FloatNode" and re.fullmatch(
+            r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value
+        ):
+            # Preserve every significant digit and the exponent. Only normalize
+            # spelling changes that cannot alter the literal's exact value.
+            mantissa, sep, exponent = value.lower().partition("e")
+            if mantissa.startswith("."):
+                mantissa = "0" + mantissa
+            if mantissa.endswith("."):
+                mantissa += "0"
+            return mantissa + sep + exponent
         return value
 
     def normalize(value: Any) -> Any:

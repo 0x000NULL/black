@@ -69,6 +69,27 @@ def test_float_spelling_not_value():
         assert_cython_equivalent("cdef double x=1.\n", "cdef double x=1.1\n")
 
 
+@pytest.mark.parametrize(
+    ("original", "formatted"),
+    [(".5", "0.5"), ("1E-4", "1e-4"), (".5E+2", "0.5e+2"), ("1.E2", "1.0e2")],
+)
+def test_float_spelling_variants(original, formatted):
+    assert_cython_equivalent(
+        f"cdef double x={original}\n", f"cdef double x={formatted}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("original", "changed"),
+    [(".5", "0.6"), ("1E-4", "1e-5"), ("1.00000000000000001", "1.0")],
+)
+def test_float_spelling_preserves_digits(original, changed):
+    with pytest.raises(ASTSafetyError):
+        assert_cython_equivalent(
+            f"cdef double x={original}\n", f"cdef double x={changed}\n"
+        )
+
+
 def test_contextual_hex_and_escaped_string():
     prefix = 'include "missing.pxi"\n'
     assert_cython_equivalent(

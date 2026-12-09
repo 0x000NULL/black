@@ -44,6 +44,9 @@
 - Preserve Cython comment anchors across quote-only changes to unescaped multiline
   strings.
 
+- Recognize equivalent Cython floating-point literal spellings during AST verification
+  without rounding or discarding significant digits.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
