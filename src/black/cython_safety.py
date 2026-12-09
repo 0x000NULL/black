@@ -410,7 +410,7 @@ def _lexical_fingerprint(source: str, *, optional_commas: bool = False) -> tuple
 
 def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tuple:
     from Cython.Compiler import Builtin, Errors, Parsing
-    from Cython.Compiler.Nodes import Node
+    from Cython.Compiler.Nodes import Node, StatListNode
     from Cython.Compiler.PyrexTypes import CIntType, py_object_type
     from Cython.Compiler.Scanning import StringSourceDescriptor
 
@@ -449,6 +449,15 @@ def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tu
             return mantissa + sep + exponent
         return value
 
+    def statements(node: StatListNode):
+        # Nested plain statement lists group semicolon-separated statements;
+        # they do not introduce a scope or control-flow boundary.
+        for stmt in node.stats:
+            if type(stmt) is StatListNode and set(vars(stmt)) <= {"pos", "stats"}:
+                yield from statements(stmt)
+            else:
+                yield stmt
+
     def normalize(value: Any) -> Any:
         # Python class docstrings can produce a NameNode typed as the
         # compiler's canonical Python object type, even before analysis.
@@ -464,7 +473,14 @@ def _ast_fingerprint(source: str, *, pxd: bool = False, cpp: bool = False) -> tu
                 return (
                     type(value).__name__,
                     tuple(
-                        (key, normalize(literal_value(value, key, item)))
+                        (
+                            key,
+                            normalize(
+                                list(statements(value))
+                                if type(value) is StatListNode and key == "stats"
+                                else literal_value(value, key, item)
+                            ),
+                        )
                         for key, item in sorted(vars(value).items())
                         if key not in {"pos", "scope"}
                         and not (

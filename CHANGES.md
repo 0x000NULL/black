@@ -47,6 +47,9 @@
 - Recognize equivalent Cython floating-point literal spellings during AST verification
   without rounding or discarding significant digits.
 
+- Recognize equivalent Cython statement lists when splitting semicolon-separated
+  statements into separate lines, without ignoring statement order or control flow.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->

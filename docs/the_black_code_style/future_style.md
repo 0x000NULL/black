@@ -214,7 +214,9 @@ For simple unescaped multiline strings, a change of triple-quote delimiter does 
 by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
 still checks the string contents. Floating-point literal spelling changes such as
 `.5` to `0.5` and `1E-4` to `1e-4` are recognized by AST verification without
-converting the literal to a machine floating-point value.
+converting the literal to a machine floating-point value. Nested plain statement
+lists created by semicolon-separated statements are compared in execution order,
+without flattening control-flow constructs or changing their scope.
 
 Context-dependent constructs, including compile-time conditionals and some `.pxi`
 fragments, use conservative lexical comparison instead of full syntax-tree
