@@ -210,6 +210,9 @@ does not detach its trailing comment. Unusual indentation of standalone comments
 is retained when their unique surrounding token anchors are unchanged, even if
 optional punctuation is removed. Compiler directives are not adjusted by this
 restoration step.
+For simple unescaped multiline strings, a change of triple-quote delimiter does not
+by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
+still checks the string contents.
 
 Context-dependent constructs, including compile-time conditionals and some `.pxi`
 fragments, use conservative lexical comparison instead of full syntax-tree

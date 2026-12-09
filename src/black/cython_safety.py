@@ -170,6 +170,13 @@ def _comment_anchors(source: str) -> tuple:
                 match = re.fullmatch(r"([rRuUbBcC]*)(['\"])([^'\"\\\n]*)\2", value)
                 if match:
                     value = (match[1], match[3])
+                else:
+                    # A multiline literal with unchanged, unescaped contents
+                    # can switch triple-quote delimiters too. Keep the prefix
+                    # and delimiter length distinct from single-line strings.
+                    match = re.fullmatch(r"([rRuUbB]*)(\"{3}|'{3})([^'\"\\]*)\2", value)
+                    if match:
+                        value = (match[1], 3, match[3])
             tokens.append((kind, value))
     # Index token positions once. Use the rarest token in each candidate
     # window to find occurrences, checking the complete window for equality.

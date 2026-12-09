@@ -41,6 +41,8 @@
 
 - Preserve unusual standalone Cython comment indentation when optional punctuation
   changes but unique surrounding token anchors remain identical.
+- Preserve Cython comment anchors across quote-only changes to unescaped multiline
+  strings.
 
 ### Configuration
 

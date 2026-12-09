@@ -80,3 +80,27 @@ def test_indentation_restoration_does_not_modify_directives():
     source = "cdef int x=1\n    # fmt: on\ncdef int y=2\n"
     changed = "cdef int x = 1\n# fmt: on\ncdef int y = 2\n"
     assert restore_comment_indentation(source, changed) == changed
+
+
+def test_comment_anchor_next_to_multiline_literal():
+    pytest.importorskip("Cython")
+    source = '''cdef extern from "x.h":
+    """int x;
+    """
+    int x; # description
+'''.replace('"""', "'''")
+    mode = black.Mode(is_pyx=True, is_pxd=True, preview=True)
+    formatted = black.format_file_contents(source, fast=False, mode=mode)
+    assert '"""int x;' in formatted
+    assert "int x  # description" in formatted
+    assert black.format_str(formatted, mode=mode) == formatted
+    with pytest.raises(ASTSafetyError):
+        assert_cython_equivalent(
+            source, formatted.replace("int x;", "int y;"), pxd=True
+        )
+    with pytest.raises(ASTSafetyError):
+        assert_cython_equivalent(
+            source,
+            formatted.replace("int x  # description", "# description\n    int x"),
+            pxd=True,
+        )
