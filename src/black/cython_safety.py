@@ -234,14 +234,15 @@ def _scanner(source: str, *, pxd: bool = False, cpp: bool = False):
     return scanner, name
 
 
-def _optional_argument_commas(source: str) -> set[tuple[int, int]]:
-    """CST locations of optional trailing commas in known syntax contexts.
+def _optional_punctuation(source: str) -> set[tuple[int, int]]:
+    """CST locations of optional punctuation in known syntax contexts.
 
     Cython's p_call_parse_args and p_c_arg_list permit these commas.
     Also allow trailing commas in ordinary list/set/dict displays and tuples
     that already have a separator. Never erase commas from singleton tuples,
     subscripts, C++ templates, pointer declarators, generator expressions, or
-    parameter separators.
+    parameter separators. Parenthesized imports may have a trailing comma;
+    whole assignment RHS and if/elif expressions may have redundant grouping.
     """
     from black.parsing import lib2to3_parse
     from blib2to3 import pytree
@@ -249,6 +250,53 @@ def _optional_argument_commas(source: str) -> set[tuple[int, int]]:
     syms = pygram.cython_symbols
     tree = lib2to3_parse(source, cython=True)
     locations = set()
+    # Only remove parentheses enclosing an entire assignment RHS or if/elif
+    # condition. A tuple, generator, yield or named expression is not a
+    # redundant grouping; keep those parentheses and all nested ones.
+    for node in tree.pre_order():
+        if node.type != syms.atom or len(node.children) != 3:
+            continue
+        left, inner, right = node.children
+        if left.type != token.LPAR or right.type != token.RPAR:
+            continue
+        owner = node.parent
+        previous = node.prev_sibling
+        if owner is None or previous is None:
+            continue
+        assignment = (
+            owner.type == syms.expr_stmt
+            and previous.type == token.EQUAL
+            and node.next_sibling is None
+        )
+        condition = (
+            owner.type == syms.if_stmt
+            and getattr(previous, "value", None) in {"if", "elif"}
+            and node.next_sibling is not None
+            and node.next_sibling.type == token.COLON
+        )
+        if not (assignment or condition):
+            continue
+        if inner.type not in {
+            token.NAME,
+            token.NUMBER,
+            token.STRING,
+            syms.cast,
+            syms.power,
+            syms.comparison,
+            syms.test,
+            syms.or_test,
+            syms.and_test,
+            syms.not_test,
+            syms.expr,
+            syms.xor_expr,
+            syms.and_expr,
+            syms.shift_expr,
+            syms.arith_expr,
+            syms.term,
+            syms.factor,
+        }:
+            continue
+        locations.update((leaf.lineno, leaf.column) for leaf in (left, right))
     for leaf in tree.leaves():
         if leaf.type != token.COMMA or leaf.next_sibling is not None:
             continue
@@ -287,6 +335,9 @@ def _optional_argument_commas(source: str) -> set[tuple[int, int]]:
                 owner.next_sibling is not None
                 and owner.next_sibling.type == syms.parameters
             ):
+                continue
+        elif args.type == syms.import_as_names and owner.type == syms.import_from:
+            if args.prev_sibling is None or args.prev_sibling.type != token.LPAR:
                 continue
         elif args.type == syms.arglist and owner.type == syms.trailer:
             # A call-like production inside a type may actually be a
@@ -359,25 +410,29 @@ def _lexical_fingerprint(source: str, *, optional_commas: bool = False) -> tuple
     """Compare actual Cython lexer tokens, including indentation and newlines.
 
     Simple literal quote changes are allowed only when the entire payload has
-    no escapes other than identical newline, carriage return or tab escapes,
-    and the prefix and delimiter length are unchanged. More complex
+    no escapes other than identical newline, carriage return or tab escapes
+    (or an exact NUL escape in an explicit bytes literal), and the prefix and delimiter length are unchanged. More complex
     quote/escape changes must be verified by an AST, not this fallback.
     """
     from Cython.Compiler import Errors
 
-    skip = _optional_argument_commas(source) if optional_commas else set()
+    skip = _optional_punctuation(source) if optional_commas else set()
     Errors.init_thread()
     with Errors.local_errors(ignore=True) as errors:
         scanner, _ = _scanner(source)
         raw = []
         while scanner.sy != "EOF":
-            if skip and scanner.sy == "," and scanner.position()[1:] in skip:
+            if (
+                skip
+                and scanner.sy in {",", "(", ")"}
+                and scanner.position()[1:] in skip
+            ):
                 skip.remove(scanner.position()[1:])
             else:
                 raw.append((scanner.sy, scanner.systring))
             scanner.next()
     if skip:
-        raise ValueError("Cython scanner and CST comma positions disagree")
+        raise ValueError("Cython scanner and CST punctuation positions disagree")
     if errors:
         raise ValueError(str(errors[0]))
     result = []
@@ -388,7 +443,13 @@ def _lexical_fingerprint(source: str, *, optional_commas: bool = False) -> tuple
             j = i + 1
             while j < len(raw) and (
                 raw[j][0] == "CHARS"
-                or (raw[j][0] == "ESCAPE" and raw[j][1] in {r"\r", r"\n", r"\t"})
+                or (
+                    raw[j][0] == "ESCAPE"
+                    and (
+                        raw[j][1] in {r"\r", r"\n", r"\t"}
+                        or (raw[j][1] == r"\0" and value.rstrip("\"'").lower() == "b")
+                    )
+                )
             ):
                 j += 1
             if j < len(raw) and raw[j][0] == "END_STRING":

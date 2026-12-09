@@ -56,6 +56,9 @@
 - Preserve Cython string escape spelling when Unicode escapes could also be
   interpreted as literal bytes.
 
+- Recognize redundant whole-expression parentheses, parenthesized import trailing
+  commas and unchanged byte-string NUL escapes in Cython lexical safety checks.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
