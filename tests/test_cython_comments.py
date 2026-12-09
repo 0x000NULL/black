@@ -160,3 +160,19 @@ def test_comment_after_logical_operator():
                 "a > 0\n        and  # first", "a > 0  # first\n        and"
             ),
         )
+
+
+def test_comment_indentation_near_float_spelling():
+    pytest.importorskip("Cython")
+    source = "cdef double f():\n  # before\n  x=1024.\n  # after\n  return x\n"
+    expected = "cdef double f():\n  # before\n    x = 1024.0\n  # after\n    return x\n"
+    mode = black.Mode(is_pyx=True, preview=True)
+    assert black.format_file_contents(source, fast=False, mode=mode) == expected
+    assert black.format_str(expected, mode=mode) == expected
+    with pytest.raises(ASTSafetyError):
+        assert_cython_equivalent(source, expected.replace("1024.0", "1024.1"))
+    with pytest.raises(ASTSafetyError):
+        assert_cython_equivalent(
+            source,
+            expected.replace("  # after\n    return x\n", "    return x\n  # after\n"),
+        )

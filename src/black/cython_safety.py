@@ -213,8 +213,11 @@ def _comment_anchors(source: str) -> tuple:
         }:
             if kind == token.OP and value in {"(", ")", ",", ";"}:
                 continue
-            if kind == token.NUMBER and re.fullmatch(r"0[xX][0-9a-fA-F_]+", value):
-                value = value.lower()
+            if kind == token.NUMBER:
+                if re.fullmatch(r"0[xX][0-9a-fA-F_]+", value):
+                    value = value.lower()
+                else:
+                    value = _float_spelling(value)
             if kind == token.STRING:
                 # Normalize simple quote-only changes, not escape sequences or
                 # f-strings. The complete AST must already agree.

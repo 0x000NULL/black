@@ -65,6 +65,8 @@
 - Keep Cython inline comments attached to logical operators when splitting expressions.
 - Preserve parentheses around Cython exception tuples to avoid legacy exception binding.
 
+- Preserve Cython comment anchors across equivalent decimal float spellings.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->
