@@ -2085,6 +2085,19 @@ def delimiter_split(
         for comment_after in line.comments_after(leaf):
             yield from append_to_line(comment_after)
 
+    migrate_comments = delimiter_priority in MIGRATE_COMMENT_DELIMITERS
+    if (
+        mode.is_pyx
+        and delimiter_priority == LOGIC_PRIORITY
+        and any(
+            leaf.value in {"and", "or"} and line.comments_after(leaf)
+            for leaf in line.leaves
+        )
+    ):
+        # Keep inline comments attached to the logical operator rather than
+        # migrating them to the preceding operand when splitting the line.
+        migrate_comments = True
+
     last_non_comment_leaf = _get_last_non_comment_leaf(line)
     for leaf_idx, leaf in enumerate(line.leaves):
         yield from append_to_line(leaf)
@@ -2092,10 +2105,7 @@ def delimiter_split(
         previous_priority = leaf_idx > 0 and bt.delimiters.get(
             id(line.leaves[leaf_idx - 1])
         )
-        if (
-            previous_priority != delimiter_priority
-            or delimiter_priority in MIGRATE_COMMENT_DELIMITERS
-        ):
+        if previous_priority != delimiter_priority or migrate_comments:
             yield from append_comments(leaf)
 
         lowest_depth = min(lowest_depth, leaf.bracket_depth)
@@ -2109,10 +2119,7 @@ def delimiter_split(
 
         leaf_priority = bt.delimiters.get(id(leaf))
         if leaf_priority == delimiter_priority:
-            if (
-                leaf_idx + 1 < len(line.leaves)
-                and delimiter_priority not in MIGRATE_COMMENT_DELIMITERS
-            ):
+            if leaf_idx + 1 < len(line.leaves) and not migrate_comments:
                 yield from append_comments(line.leaves[leaf_idx + 1])
 
             yield current_line

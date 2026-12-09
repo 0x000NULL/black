@@ -62,6 +62,8 @@
 - Preserve paired Cython `fmt: off` / `fmt: on` regions across dedents when their
   payload and logical comment positions can be matched exactly apart from blank lines.
 
+- Keep Cython inline comments attached to logical operators when splitting expressions.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->

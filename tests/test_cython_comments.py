@@ -136,3 +136,27 @@ def test_fmt_region_restoration_rejects_uncertain_matches(change):
     else:
         dst = source.replace("# fmt: on\ncdef int y=2", "cdef int y=2\n# fmt: on")
     assert restore_fmt_regions(source, dst) == dst
+
+
+def test_comment_after_logical_operator():
+    pytest.importorskip("Cython")
+    source = """cdef f(int a, int b, int c):
+    while (a > 0 and  # first
+                      # second
+           (b < 0 or
+            # third
+            c > 0)):
+        pass
+"""
+    mode = black.Mode(is_pyx=True, preview=True)
+    formatted = black.format_file_contents(source, fast=False, mode=mode)
+    assert "and  # first" in formatted
+    assert "                      # second" in formatted
+    assert black.format_str(formatted, mode=mode) == formatted
+    with pytest.raises(ASTSafetyError):
+        assert_cython_equivalent(
+            source,
+            formatted.replace(
+                "a > 0\n        and  # first", "a > 0  # first\n        and"
+            ),
+        )

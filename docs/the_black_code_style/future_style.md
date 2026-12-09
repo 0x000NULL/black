@@ -212,7 +212,8 @@ optional punctuation is removed. Compiler directives are not adjusted by this
 restoration step. Paired standalone `# fmt: off` and `# fmt: on` regions are
 restored verbatim when the nonblank payload and logical comment positions match,
 including when the closing directive would otherwise move across a dedent.
-Unpaired or ambiguous regions are not restored.
+Unpaired or ambiguous regions are not restored. Inline comments following `and` or
+`or` stay attached to the operator when splitting Cython expressions.
 For simple unescaped multiline strings, a change of triple-quote delimiter does not
 by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
 still checks the string contents. Cython string escape capitalization is preserved
