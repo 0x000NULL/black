@@ -59,6 +59,9 @@
 - Recognize redundant whole-expression parentheses, parenthesized import trailing
   commas and unchanged byte-string NUL escapes in Cython lexical safety checks.
 
+- Preserve paired Cython `fmt: off` / `fmt: on` regions across dedents when their
+  payload and logical comment positions can be matched exactly apart from blank lines.
+
 ### Configuration
 
 <!-- Changes to how Black can be configured -->

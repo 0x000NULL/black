@@ -73,6 +73,57 @@ def _comments(source: str) -> tuple:
     return tuple(result)
 
 
+def restore_fmt_regions(source: str, formatted: str) -> str:
+    """Keep paired standalone fmt-disabled regions intact across dedents.
+
+    Require identical nonblank payload lines and matching logical comment
+    positions. Restore only the original region, not adjacent formatted code.
+    Unpaired or nested directives are left alone.
+    """
+    if source == formatted or "# fmt: off" not in source:
+        return formatted
+
+    def regions(text: str) -> list[tuple[int, int]]:
+        pairs = []
+        opening = None
+        for kind, value, start, _, line in tokenize.tokenize(
+            _source(text), pygram.get_cython_grammar()
+        ):
+            if kind != token.COMMENT or line[: start[1]].strip():
+                continue
+            if value == "# fmt: off":
+                if opening is not None:
+                    return []
+                opening = start[0] - 1
+            elif value == "# fmt: on":
+                if opening is None:
+                    return []
+                pairs.append((opening, start[0]))
+                opening = None
+        return pairs if opening is None else []
+
+    old, new = regions(source), regions(formatted)
+    if not old or len(old) != len(new):
+        return formatted
+    before, after = _comments(source), _comments(formatted)
+    if len(before) != len(after) or any(
+        a[:-1] != b[:-1] for a, b in zip(before, after)
+    ):
+        return formatted
+    src_lines, dst_lines = source.split("\n"), formatted.split("\n")
+    for (a, b), (c, d) in reversed(list(zip(old, new))):
+        original, current = src_lines[a:b], dst_lines[c:d]
+        if original[0] != current[0]:
+            continue
+        if (
+            [line for line in original[1:-1] if line.strip()]
+            != [line for line in current[1:-1] if line.strip()]
+        ):
+            continue
+        dst_lines[c:d] = original
+    return "\n".join(dst_lines)
+
+
 def restore_comment_indentation(source: str, formatted: str) -> str:
     """Retain standalone comment indentation when logical anchors agree exactly.
 

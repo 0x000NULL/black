@@ -1599,9 +1599,13 @@ def _format_str_once(
     if not mode.is_ipynb:
         dst = _keep_encoding_declaration_ignored(normalized_contents, dst)
     if mode.is_pyx and not lines:
-        from black.cython_safety import restore_comment_indentation
+        from black.cython_safety import (
+            restore_comment_indentation,
+            restore_fmt_regions,
+        )
 
         dst = restore_comment_indentation(normalized_contents, dst)
+        dst = restore_fmt_regions(normalized_contents, dst)
     return dst.replace("\n", newline_type)
 
 

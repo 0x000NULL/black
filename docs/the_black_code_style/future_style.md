@@ -209,7 +209,10 @@ arguments are kept separate, and removing a terminating C declaration semicolon
 does not detach its trailing comment. Unusual indentation of standalone comments
 is retained when their unique surrounding token anchors are unchanged, even if
 optional punctuation is removed. Compiler directives are not adjusted by this
-restoration step.
+restoration step. Paired standalone `# fmt: off` and `# fmt: on` regions are
+restored verbatim when the nonblank payload and logical comment positions match,
+including when the closing directive would otherwise move across a dedent.
+Unpaired or ambiguous regions are not restored.
 For simple unescaped multiline strings, a change of triple-quote delimiter does not
 by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
 still checks the string contents. Cython string escape capitalization is preserved

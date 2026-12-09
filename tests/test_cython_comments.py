@@ -104,3 +104,35 @@ def test_comment_anchor_next_to_multiline_literal():
             formatted.replace("int x  # description", "# description\n    int x"),
             pxd=True,
         )
+
+
+def test_paired_fmt_region_at_dedent():
+    pytest.importorskip("Cython")
+    source = """cdef int f(int x):
+    # fmt: off
+    return x+1
+    # ELSE
+#     return x
+    # ENDIF
+    # fmt: on
+
+cdef int y=2
+"""
+    expected = source.replace("y=2", "y = 2")
+    mode = black.Mode(is_pyx=True, preview=True)
+    assert black.format_file_contents(source, fast=False, mode=mode) == expected
+    assert black.format_str(expected, mode=mode) == expected
+
+
+@pytest.mark.parametrize("change", ["payload", "unpaired", "relocated"])
+def test_fmt_region_restoration_rejects_uncertain_matches(change):
+    from black.cython_safety import restore_fmt_regions
+
+    source = "# fmt: off\ncdef int x=1\n# fmt: on\ncdef int y=2\n"
+    if change == "payload":
+        dst = source.replace("x=1", "x=3")
+    elif change == "unpaired":
+        dst = source.replace("# fmt: on\n", "")
+    else:
+        dst = source.replace("# fmt: on\ncdef int y=2", "cdef int y=2\n# fmt: on")
+    assert restore_fmt_regions(source, dst) == dst
