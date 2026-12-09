@@ -3138,6 +3138,7 @@ def maybe_make_parens_invisible_in_atom(
             # except* without as. See PEP 758 for details.
             and not (
                 Feature.UNPARENTHESIZED_EXCEPT_TYPES in features
+                and not mode.is_pyx
                 # is a tuple
                 and is_tuple(node)
                 # has a parent node

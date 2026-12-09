@@ -214,6 +214,8 @@ restored verbatim when the nonblank payload and logical comment positions match,
 including when the closing directive would otherwise move across a dedent.
 Unpaired or ambiguous regions are not restored. Inline comments following `and` or
 `or` stay attached to the operator when splitting Cython expressions.
+Parentheses around exception tuples are retained in Cython, because an
+unparenthesized comma may bind an exception rather than catch multiple types.
 For simple unescaped multiline strings, a change of triple-quote delimiter does not
 by itself invalidate an otherwise identical comment anchor. Syntax-tree verification
 still checks the string contents. Cython string escape capitalization is preserved
